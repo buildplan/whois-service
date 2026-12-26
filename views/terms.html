@@ -1,100 +1,143 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terms & Privacy - WiredAlter WHOIS</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <style>body { font-family: 'Inter', sans-serif; background-color: #0b1120; color: #e2e8f0; }</style>
-</head>
-<body class="min-h-screen flex flex-col items-center py-12 px-4">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const s = localStorage.getItem('color-scheme') || localStorage.getItem('theme');
+            const m = document.querySelector('meta[name="color-scheme"]');
+            if (s === 'light' || s === 'dark') {
+                m.content = s;
+                document.documentElement.classList.toggle('dark', s === 'dark');
+            } else {
+                document.documentElement.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+            }
+        } catch {}
+    </script>
 
-    <div class="max-w-2xl w-full space-y-8">
-        
-        <div class="border-b border-slate-800 pb-6 mb-6">
-            <h1 class="text-3xl font-bold text-white mb-2">Terms of Service & Privacy Policy</h1>
-            <p class="text-slate-400 text-sm">Last Updated: <span id="date"></span></p>
+    <title>Terms &amp; Privacy - WiredAlter WHOIS</title>
+    <link rel="icon" type="image/x-icon" href="/favicon/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="bg-wired-light dark:bg-wired-dark text-slate-600 dark:text-slate-300 min-h-screen flex flex-col">
+
+    <nav class="w-full p-6 flex flex-col md:flex-row justify-between items-center z-10 gap-6 md:gap-4" aria-label="WiredAlter Suite Navigation">
+        <div class="flex flex-col md:flex-row items-center gap-6 w-full md:w-auto">
+            <div class="text-2xl font-bold tracking-tight text-slate-800 dark:text-white">
+                <a href="/">WHOIS<span class="text-red-500">.</span><span class="text-blue-500">WiredAlter</span></a>
+            </div>
+            <div class="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 rounded-lg p-1 border border-slate-300/50 dark:border-slate-700/50 backdrop-blur-sm transition-colors max-w-full overflow-x-auto no-scrollbar">
+                <a href="https://www.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">HOME</a>
+                <a href="https://ip.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">IP</a>
+                <a href="https://dns.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">DNS</a>
+                <a href="/" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-white bg-blue-600 shadow-sm whitespace-nowrap">WHOIS</a>
+                <a href="https://audit.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">AUDIT</a>
+            </div>
         </div>
 
-        <section class="space-y-3">
-            <h2 class="text-xl font-semibold text-blue-400">1. Privacy & Data Handling</h2>
+        <div class="absolute top-6 right-6 md:static flex items-center gap-4 text-sm font-medium text-slate-500">
+            <button id="themeToggleBtn" type="button" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-all" aria-label="Toggle Theme">
+                <svg class="w-5 h-5 hidden dark:block text-slate-400 hover:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <svg class="w-5 h-5 block dark:hidden text-slate-600 hover:text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+            <div class="hidden md:flex items-center gap-4">
+                <div class="w-px h-4 bg-slate-300 dark:bg-slate-700"></div>
+                <a href="/" class="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">← Lookup</a>
+            </div>
+        </div>
+    </nav>
 
-	    <p class="text-slate-300 leading-relaxed">
-                We are committed to privacy transparency. 
-                <span class="font-bold text-white">No logs are stored or shared with anyone of your search queries.</span>
+    <main class="flex-grow max-w-4xl w-full mx-auto py-8 sm:py-12 px-4 sm:px-6 space-y-8">
+
+        <div class="border-b border-slate-200 dark:border-slate-800 pb-6">
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-2">Terms of Service &amp; Privacy Policy</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm">Effective Service Policy · WiredAlter Network Intelligence Suite</p>
+        </div>
+
+        <section class="glass-panel p-6 rounded-xl space-y-3">
+            <h2 class="text-lg sm:text-xl font-semibold text-blue-600 dark:text-blue-400">1. Privacy &amp; Data Handling</h2>
+            <p class="text-slate-700 dark:text-slate-300 leading-relaxed">
+                We are committed to privacy transparency.
+                <strong class="text-slate-900 dark:text-white">No server logs are stored or shared with anyone of your search queries.</strong>
             </p>
-            <ul class="list-disc pl-5 text-slate-400 space-y-1">
-                <li>Your query (domain or IP) is processed in real-time memory to return the result.</li>
-                <li>We do not maintain a database of user search history.</li>
-                <li>Any temporary system output is for operational stability only and is never mined or sold.</li>
+            <ul class="list-disc pl-5 text-slate-600 dark:text-slate-400 space-y-1.5 text-sm">
+                <li>Your query (domain, IP, or ASN) is processed transiently in volatile memory (RAM) to return the result, with bounded short-lived in-memory caching for registry rate-limit protection.</li>
+                <li>We do not maintain a persistent database of user search history. Optional recent-search chips in the web UI are saved exclusively in your own browser's <code>localStorage</code> and can be cleared at any time.</li>
+                <li>Temporary operational metrics contain zero user query strings in production and are never mined or sold.</li>
             </ul>
 
-            <div class="mt-4 bg-slate-900/50 p-4 rounded border border-slate-800 text-sm">
-                <strong class="text-white block mb-1">Cloudflare & Security Cookies</strong>
-                <p class="text-slate-400">
-                    This website is protected by <a href="https://www.cloudflare.com" target="_blank" class="text-blue-400 hover:underline">Cloudflare</a>. 
-                    Cloudflare may place strictly necessary security cookies (such as <code>__cf_bm</code> or <code>cf_clearance</code>) on your device. 
-                    These are used solely for bot detection and DDoS protection, not for advertising tracking.
+            <div class="mt-4 bg-slate-100 dark:bg-slate-900/60 p-4 rounded-lg border border-slate-200 dark:border-slate-800 text-sm">
+                <strong class="text-slate-900 dark:text-white block mb-1">Cloudflare &amp; Security Cookies</strong>
+                <p class="text-slate-600 dark:text-slate-400">
+                    This website is protected by <a href="https://www.cloudflare.com" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Cloudflare</a>.
+                    Cloudflare may place strictly necessary security cookies (such as <code>__cf_bm</code> or <code>cf_clearance</code>) on your device solely for bot detection and DDoS mitigation, never for advertising tracking.
                 </p>
             </div>
         </section>
 
-        <section class="space-y-3">
-            <h2 class="text-xl font-semibold text-blue-400">2. Disclaimer of Warranty</h2>
-            <p class="text-slate-300 leading-relaxed">
-                This service is provided <strong>"AS IS"</strong> without warranty of any kind. 
+        <section class="glass-panel p-6 rounded-xl space-y-3">
+            <h2 class="text-lg sm:text-xl font-semibold text-blue-600 dark:text-blue-400">2. Disclaimer of Warranty</h2>
+            <p class="text-slate-700 dark:text-slate-300 leading-relaxed">
+                This service is provided <strong>"AS IS"</strong> without warranty of any kind.
             </p>
-            <p class="text-slate-400 text-sm">
-                The registration data shown is fetched directly from third-party Registries (e.g., Verisign, Nominet, Google). We do not control and cannot guarantee the accuracy, completeness, or timeliness of this data. WiredAlter WHOIS Service (<a href="https://whois.wiredalter.com" class="text-blue-400 hover:underline">whois.wiredalter.com</a>) shall not be liable for any damages resulting from the use or inability to use this information.
+            <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                Registration data is fetched directly from authoritative third-party Domain Registries, Registrars, and Regional Internet Registries (e.g., Verisign, Nominet, ARIN, RIPE NCC, APNIC) via RDAP and WHOIS protocols. We do not control and cannot guarantee the accuracy, completeness, or timeliness of upstream registry data. WiredAlter WHOIS Service (<a href="https://whois.wiredalter.com" class="text-blue-600 dark:text-blue-400 hover:underline">whois.wiredalter.com</a>) shall not be liable for any damages resulting from the use or inability to use this information.
             </p>
         </section>
 
-        <section class="space-y-3">
-            <h2 class="text-xl font-semibold text-blue-400">3. Acceptable Use Policy</h2>
-            <p class="text-slate-300">
-                By using this service, you agree to abide by the policies set forth by ICANN and the respective Domain Registries:
+        <section class="glass-panel p-6 rounded-xl space-y-3">
+            <h2 class="text-lg sm:text-xl font-semibold text-blue-600 dark:text-blue-400">3. Acceptable Use Policy</h2>
+            <p class="text-slate-700 dark:text-slate-300 text-sm sm:text-base">
+                By using this service, you agree to abide by the policies set forth by ICANN, RIRs, and respective Domain Registries:
             </p>
-            
-            <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 text-sm text-slate-400 space-y-4">
+
+            <div class="bg-slate-100 dark:bg-slate-900/60 p-4 rounded-lg border border-slate-200 dark:border-slate-800 text-sm text-slate-600 dark:text-slate-400 space-y-4">
                 <div>
-                    <strong class="text-slate-300 block mb-1">No Automated Scraping / High Volume</strong>
-                    <p>You may not use this service to enable high-volume, automated, electronic processes that send queries to the Registry systems (except as reasonably necessary to register domain names).</p>
+                    <strong class="text-slate-900 dark:text-slate-200 block mb-1">No Automated Scraping / High Volume</strong>
+                    <p>You may not use this service to enable high-volume, automated, electronic processes that send excessive queries to registry systems (except as reasonably necessary to register or administer domain names and networks).</p>
                 </div>
 
                 <div>
-                    <strong class="text-slate-300 block mb-1">No Spam / Marketing</strong>
-                    <p>You may not use the data retrieved (including email addresses and phone numbers) to support the transmission of mass unsolicited commercial advertising or solicitations via email (spam) or telephone.</p>
+                    <strong class="text-slate-900 dark:text-slate-200 block mb-1">No Spam / Marketing Solicitations</strong>
+                    <p>You may not use retrieved contact data (including abuse or registrant email addresses and phone numbers) to transmit unsolicited commercial advertising or solicitations via email (spam), telephone, or postal mail.</p>
                 </div>
             </div>
         </section>
 
-        <section class="space-y-3">
-            <h2 class="text-xl font-semibold text-blue-400">4. Data Attribution & Copyright</h2>
-            <p class="text-slate-300">
-                This service aggregates public data from the following sources:
+        <section class="glass-panel p-6 rounded-xl space-y-3">
+            <h2 class="text-lg sm:text-xl font-semibold text-blue-600 dark:text-blue-400">4. Data Attribution &amp; Copyright</h2>
+            <p class="text-slate-700 dark:text-slate-300 text-sm sm:text-base">
+                This service aggregates public registration intelligence from:
             </p>
-            
-            <ul class="list-disc pl-5 text-slate-400 space-y-2 text-sm">
+
+            <ul class="list-disc pl-5 text-slate-600 dark:text-slate-400 space-y-2 text-sm">
                 <li>
-                    <strong class="text-slate-300">IANA (Internet Assigned Numbers Authority):</strong> 
-                    Root Zone Database used for TLD referral logic.
+                    <strong class="text-slate-900 dark:text-slate-200">RDAP (Registration Data Access Protocol) &amp; IANA:</strong>
+                    IANA RDAP Bootstrap and Root Zone Database used for authoritative TLD, IP, and ASN routing.
                 </li>
                 <li>
-                    <strong class="text-slate-300">Domain Registries:</strong> 
-                    Individual WHOIS records are the copyright of their respective registries (e.g., Verisign for .com, PIR for .org). Specific copyright notices are often included in the "Raw Output" of your search result.
+                    <strong class="text-slate-900 dark:text-slate-200">Domain Registries &amp; RIRs:</strong>
+                    Individual domain records are copyright of their respective registries (e.g., Verisign, PIR, Nominet, Jisc) and network records are copyright of ARIN, RIPE NCC, APNIC, LACNIC, and AFRINIC.
                 </li>
             </ul>
         </section>
 
-        <div class="pt-8 text-center">
-            <a href="/" class="text-slate-400 hover:text-white underline decoration-slate-600 underline-offset-4">← Back to WHOIS Lookup</a>
+        <div class="pt-4 text-center">
+            <a href="/" class="text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white underline decoration-slate-400 dark:decoration-slate-600 underline-offset-4">← Back to WHOIS Lookup</a>
         </div>
 
-    </div>
+    </main>
 
-    <script>
-        document.getElementById('date').innerText = new Date().toLocaleDateString();
-    </script>
+    <footer class="border-t border-slate-200 dark:border-slate-800/60 bg-white dark:bg-[#0b1120] py-6 px-4 text-center text-slate-500 text-xs">
+        &copy; <span id="year"></span> WiredAlter WHOIS Service.
+    </footer>
+
+    <script src="/app.js" defer></script>
 </body>
 </html>

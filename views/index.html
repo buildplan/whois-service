@@ -3,21 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            const s = localStorage.getItem('color-scheme') || localStorage.getItem('theme');
+            const m = document.querySelector('meta[name="color-scheme"]');
+            if (s === 'light' || s === 'dark') {
+                m.content = s;
+                document.documentElement.classList.toggle('dark', s === 'dark');
+            } else {
+                document.documentElement.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+            }
+        } catch {}
+    </script>
 
-    <title>WiredAlter WHOIS: Free Domain, ASN & IP Intelligence Lookup</title>
+    <title>WiredAlter WHOIS: RDAP, Domain, ASN &amp; IP Intelligence Lookup</title>
 
-    <meta name="description" content="Free WHOIS lookup tool. Instant check for domain registration, expiry dates, ASN, and network intelligence.">
-    <meta name="keywords" content="whois lookup, domain check, ip owner, asn lookup, domain expiry, developer api, wiredalter">
+    <meta name="description" content="Free RDAP &amp; WHOIS lookup tool. Instant registration data, DNSSEC, EPP locks, expiry countdowns, ASN, and IP network intelligence.">
+    <meta name="keywords" content="whois lookup, rdap lookup, domain check, dnssec check, ip owner, asn lookup, domain expiry, developer api, wiredalter">
     <meta name="author" content="WiredAlter">
     <link rel="canonical" href="https://whois.wiredalter.com/">
-
     <meta name="theme-color" content="#0b1120">
 
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://whois.wiredalter.com/">
-    <meta property="og:title" content="WiredAlter WHOIS - Deep Network Intelligence">
-    <meta property="og:description" content="Instant domain, IP, and ASN lookup. Detects registrars, expiry, and network owners.">
-
+    <meta property="og:title" content="WiredAlter WHOIS - Deep RDAP &amp; Network Intelligence">
+    <meta property="og:description" content="Instant RDAP &amp; WHOIS lookup for Domains, IPs, and ASNs with DNSSEC, EPP status locks, and expiry tracking.">
     <meta property="og:image" content="https://whois.wiredalter.com/preview-image.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://whois.wiredalter.com/preview-image.png">
@@ -31,11 +42,10 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon/android-chrome-512x512.png">
     <link rel="manifest" href="/favicon/site.webmanifest">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = { darkMode: 'class', theme: { extend: { colors: { wired: { dark: '#0b1120', light: '#f8fafc' }}}}}
-    </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
 
     <script type="application/ld+json">
     {
@@ -46,92 +56,30 @@
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Any",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "description": "Professional WHOIS, ASN, and IP intelligence lookup tool."
+      "description": "Professional RDAP, WHOIS, ASN, and IP intelligence lookup tool."
     }
     </script>
-
-    <style>
-        html { scroll-behavior: smooth; }
-        body { font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
-
-        /* --- GLASS PANEL (THEME AWARE) --- */
-        .glass-panel { backdrop-filter: blur(12px); transition: all 0.3s; }
-        
-        html.dark .glass-panel {
-            background: rgba(30, 41, 59, 0.7);
-            border: 1px solid rgba(255,255,255,0.08);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
-        html:not(.dark) .glass-panel {
-            background: rgba(255, 255, 255, 0.85);
-            border: 1px solid rgba(203, 213, 225, 0.6);
-            box-shadow: 0 4px 15px -3px rgba(0, 0, 0, 0.05);
-        }
-
-        /* --- SEARCH INPUT (THEME AWARE) --- */
-        .search-input { transition: all 0.2s; }
-        html.dark .search-input { 
-            background: rgba(15, 23, 42, 0.8); 
-            border: 1px solid #334155; 
-            color: white; 
-        }
-        html.dark .search-input:focus { 
-            background: rgba(30, 41, 59, 1); 
-            border-color: #3b82f6; 
-            outline: none; 
-        }
-
-        html:not(.dark) .search-input { 
-            background: rgba(255, 255, 255, 0.9); 
-            border: 1px solid #cbd5e1; 
-            color: #0f172a; 
-        }
-        html:not(.dark) .search-input:focus { 
-            background: #ffffff; 
-            border-color: #3b82f6; 
-            outline: none; 
-        }
-
-        /* --- SCROLLBARS --- */
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
-        html.dark .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
-        html.dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
-        html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569; }
-        html:not(.dark) .custom-scrollbar::-webkit-scrollbar-track { background: rgba(203, 213, 225, 0.5); }
-        html:not(.dark) .custom-scrollbar::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; }
-
-        /* --- TOAST --- */
-        #toast {
-            visibility: hidden; min-width: 250px; text-align: center; border-radius: 8px; padding: 12px 16px; position: fixed; z-index: 100; left: 50%; bottom: 30px; transform: translateX(-50%); font-size: 14px; opacity: 0; transition: opacity 0.3s, bottom 0.3s;
-        }
-        html.dark #toast { background-color: #1e293b; color: #fff; border: 1px solid rgba(59, 130, 246, 0.5); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); }
-        html:not(.dark) #toast { background-color: #fff; color: #0f172a; border: 1px solid rgba(59, 130, 246, 0.5); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
-
-        #toast.show { visibility: visible; opacity: 1; bottom: 50px; }
-        pre { white-space: pre-wrap; word-wrap: break-word; }
-    </style>
 </head>
-<body class="bg-wired-light dark:bg-wired-dark text-slate-600 dark:text-slate-300 min-h-screen flex flex-col">
+<body class="bg-wired-light dark:bg-wired-dark text-slate-600 dark:text-slate-300 min-h-screen flex flex-col overflow-x-hidden">
 
-    <div id="toast">Notification</div>
+    <div id="toast" role="status" aria-live="polite">Notification</div>
 
-    <nav class="absolute top-0 left-0 w-full p-6 flex flex-col md:flex-row justify-between items-center z-10 gap-6 md:gap-4">
+    <nav class="absolute top-0 left-0 w-full p-6 flex flex-col md:flex-row justify-between items-center z-10 gap-6 md:gap-4" aria-label="WiredAlter Suite Navigation">
         <div class="flex flex-col md:flex-row items-center gap-6 w-full md:w-auto">
             <div class="text-2xl font-bold tracking-tight text-slate-800 dark:text-white">
                 <a href="/">WHOIS<span class="text-red-500">.</span><span class="text-blue-500">WiredAlter</span></a>
             </div>
-            <div class="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 rounded-lg p-1 border border-slate-300/50 dark:border-slate-700/50 backdrop-blur-sm transition-colors">
-                <a href="https://www.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all">HOME</a>
-                <a href="https://ip.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all">IP</a>
-                <a href="https://dns.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all">DNS</a>
-                <a href="#" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-white bg-blue-600 shadow-sm cursor-default">WHOIS</a>
-                <a href="https://audit.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all">AUDIT</a>
+            <div class="flex gap-1 bg-slate-200/50 dark:bg-slate-800/50 rounded-lg p-1 border border-slate-300/50 dark:border-slate-700/50 backdrop-blur-sm transition-colors max-w-full overflow-x-auto no-scrollbar">
+                <a href="https://www.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">HOME</a>
+                <a href="https://ip.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">IP</a>
+                <a href="https://dns.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">DNS</a>
+                <a href="/" aria-current="page" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-white bg-blue-600 shadow-sm whitespace-nowrap">WHOIS</a>
+                <a href="https://audit.wiredalter.com" class="px-4 py-2 md:px-3 md:py-1.5 text-sm font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700 transition-all whitespace-nowrap">AUDIT</a>
             </div>
         </div>
 
         <div class="absolute top-6 right-6 md:static flex items-center gap-4 text-sm font-medium text-slate-500">
-
-            <button onclick="toggleTheme()" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-all" aria-label="Toggle Theme">
+            <button id="themeToggleBtn" type="button" class="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-all" aria-label="Toggle Theme">
                 <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-slate-400 hover:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                 <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-600 hover:text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
             </button>
@@ -140,389 +88,398 @@
                 <div class="w-px h-4 bg-slate-300 dark:bg-slate-700"></div>
                 <a href="/terms" class="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms</a>
                 <span class="text-slate-300 dark:text-slate-700">|</span>
-                <a href="https://github.com/buildplan/whois-service" class="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">GitHub</a>
+                <a href="https://github.com/buildplan/whois-service" target="_blank" rel="noopener noreferrer" class="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">GitHub</a>
             </div>
         </div>
     </nav>
 
-    <main class="flex-grow max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-44 pb-20 md:py-24 w-full space-y-10">
+    <main class="flex-grow max-w-6xl xl:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-44 pb-20 md:py-24 w-full space-y-10">
 
-        <div class="text-center space-y-8 md:space-y-6">
-            <div class="space-y-4 md:space-y-2">
-                <h1 class="text-4xl md:text-6xl font-bold text-slate-900 dark:text-white tracking-tighter">WHOIS <span class="text-blue-600 dark:text-blue-500">Lookup</span></h1>
-                <p class="text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">Deep registration data for Domains, IPs, and ASNs.</p>
+        <!-- Hero & Search Form -->
+        <section class="text-center space-y-6">
+            <div class="space-y-3">
+                <h1 class="text-3xl sm:text-5xl md:text-6xl font-bold text-slate-900 dark:text-white tracking-tighter">
+                    WHOIS <span class="text-blue-600 dark:text-blue-500">Lookup</span>
+                </h1>
+                <p class="text-base sm:text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                    RDAP-first registration intelligence for Domains, IPs, and ASNs.
+                </p>
             </div>
 
-            <div class="relative max-w-lg mx-auto mt-8">
-                <input type="text" id="queryInput" class="block w-full p-4 pl-6 pr-24 text-sm rounded-xl search-input placeholder-slate-400 dark:placeholder-slate-500 shadow-xl" placeholder="domain.com" onkeydown="if(event.key === 'Enter') lookup()">
-                <button onclick="lookup()" id="searchBtn" class="text-white absolute right-2.5 top-2.5 bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-800 font-medium rounded-lg text-sm px-4 py-2 transition-all shadow-lg">Search</button>
+            <form id="lookupForm" class="relative max-w-2xl mx-auto" role="search">
+                <label for="queryInput" class="sr-only">Domain, IP address, or ASN</label>
+                <input
+                    type="text"
+                    id="queryInput"
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    class="block w-full p-4 pl-5 pr-32 text-sm sm:text-base rounded-xl search-input placeholder-slate-400 dark:placeholder-slate-500 shadow-xl"
+                    placeholder="domain.com, IP, or AS15169"
+                >
+                <button
+                    type="button"
+                    id="clearInputBtn"
+                    aria-label="Clear search input"
+                    class="hidden absolute right-24 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                <button
+                    type="submit"
+                    id="searchBtn"
+                    class="text-white absolute right-2.5 top-1/2 -translate-y-1/2 bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-800 font-semibold rounded-lg text-sm px-4 py-2.5 transition-all shadow-lg"
+                >
+                    Search
+                </button>
+            </form>
+
+            <!-- Quick-Try Examples & Browser-Local Recent Searches -->
+            <div class="max-w-2xl mx-auto space-y-2.5 pt-1">
+                <div class="flex flex-wrap justify-center items-center gap-1.5 sm:gap-2 text-xs">
+                    <span class="text-slate-400 dark:text-slate-500 font-medium mr-0.5">Try:</span>
+                    <button type="button" data-example-query="google.com" class="px-2.5 py-1 rounded-md font-mono bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-700 dark:hover:text-blue-300 border border-slate-300/50 dark:border-slate-700/60 transition-colors">google.com</button>
+                    <button type="button" data-example-query="bbc.co.uk" class="px-2.5 py-1 rounded-md font-mono bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-700 dark:hover:text-blue-300 border border-slate-300/50 dark:border-slate-700/60 transition-colors">bbc.co.uk</button>
+                    <button type="button" data-example-query="1.1.1.1" class="px-2.5 py-1 rounded-md font-mono bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-700 dark:hover:text-blue-300 border border-slate-300/50 dark:border-slate-700/60 transition-colors">1.1.1.1</button>
+                    <button type="button" data-example-query="AS15169" class="px-2.5 py-1 rounded-md font-mono bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-700 dark:hover:text-blue-300 border border-slate-300/50 dark:border-slate-700/60 transition-colors">AS15169</button>
+                </div>
+
+                <div id="recent-searches-wrap" class="hidden flex flex-wrap justify-center items-center gap-1.5 sm:gap-2 text-xs">
+                    <span class="text-slate-400 dark:text-slate-500 font-medium mr-0.5">Recent:</span>
+                    <div id="recent-searches-list" class="flex flex-wrap justify-center items-center gap-1.5"></div>
+                    <button type="button" id="clear-recent-btn" class="px-2 py-0.5 text-[11px] font-semibold text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors" title="Clear browser-only recent searches">Clear</button>
+                </div>
             </div>
+
+            <!-- Interactive Client Connection Pill -->
+            <div id="my-connection" class="hidden text-center px-2">
+                <button
+                    type="button"
+                    id="my-connection-btn"
+                    title="Click to lookup your connection IP"
+                    class="inline-flex flex-wrap justify-center items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-100/90 dark:bg-blue-900/30 hover:bg-blue-200/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-mono border border-blue-200 dark:border-blue-800/80 max-w-full transition-colors cursor-pointer"
+                >
+                    <span class="relative flex h-2 w-2 shrink-0">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                    </span>
+                    <span class="whitespace-nowrap">You are connecting from:</span>
+                    <span id="my-ip" class="font-bold break-all">...</span>
+                    <span id="my-flag" class="shrink-0 text-base"></span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Error Banner -->
+        <div id="error-msg" role="alert" class="hidden text-center text-sm sm:text-base text-red-700 dark:text-red-400 bg-red-100/90 dark:bg-red-950/30 p-4 rounded-xl border border-red-200 dark:border-red-900/50"></div>
+
+        <!-- Loading Skeleton -->
+        <div id="loading-skeleton" class="hidden space-y-4 animate-pulse" aria-hidden="true">
+            <div class="glass-panel p-5 rounded-xl h-20"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="glass-panel p-5 rounded-xl h-24"></div>
+                <div class="glass-panel p-5 rounded-xl h-24"></div>
+                <div class="glass-panel p-5 rounded-xl h-24"></div>
+                <div class="glass-panel p-5 rounded-xl h-24"></div>
+            </div>
+            <div class="glass-panel p-6 rounded-xl h-44"></div>
         </div>
 
-        <div id="my-connection" class="hidden text-center mb-6 px-4">
-            <span class="inline-flex flex-wrap justify-center items-center gap-2 px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs font-mono border border-blue-200 dark:border-blue-800 max-w-full">
-                <span class="relative flex h-2 w-2 shrink-0">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
-                </span>
-                <span class="whitespace-nowrap">You are connecting from:</span>
-                <span id="my-ip" class="font-bold break-all">...</span>  
-                <span id="my-flag" class="shrink-0 text-lg ml-1"></span>
-            </span>
-        </div>
+        <!-- Results Container -->
+        <section id="results" class="hidden space-y-5">
 
-        <div id="error-msg" class="hidden text-center text-red-600 dark:text-red-400 bg-red-100 dark:bg-red-900/10 p-4 rounded-xl border border-red-200 dark:border-red-900/30"></div>
+            <!-- 1. Result Header Summary Bar -->
+            <div class="glass-panel p-4 sm:p-5 rounded-xl space-y-3">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <span id="res-target-sub" class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 shrink-0">DOMAIN</span>
+                        <h2 id="res-target-title" class="text-lg sm:text-xl font-bold font-mono text-slate-900 dark:text-white break-all">...</h2>
+                        <span id="res-avail-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold">...</span>
+                    </div>
 
-        <div id="results" class="hidden space-y-6">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="res-proto-badge" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-slate-200/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700/70 break-all">RDAP</span>
+                        <span id="res-latency-badge" class="px-2 py-1 rounded-lg text-xs font-mono bg-slate-200/60 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">0ms</span>
+                        <button type="button" id="shareLinkBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-200/70 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 border border-slate-300/60 dark:border-slate-700 transition-colors">
+                            Share Link
+                        </button>
+                        <div id="res-suite-links" class="flex flex-wrap items-center gap-1.5"></div>
+                    </div>
+                </div>
 
-            <div id="domain-info-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="glass-panel p-5 rounded-xl space-y-2">
-                    <div class="text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider">Registrar</div>
-                    <div id="res-registrar" class="text-slate-800 dark:text-white font-mono text-sm truncate">...</div>
-                </div>
-                <div class="glass-panel p-5 rounded-xl space-y-2">
-                    <div class="text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">Created Date</div>
-                    <div id="res-created" class="text-slate-800 dark:text-white font-mono text-sm truncate">...</div>
-                </div>
-                <div class="glass-panel p-5 rounded-xl space-y-2">
-                    <div class="text-red-600 dark:text-red-400 text-xs font-bold uppercase tracking-wider">Expiry Date</div>
-                    <div id="res-expires" class="text-slate-800 dark:text-white font-mono text-sm truncate">...</div>
-                </div>
-                <div class="glass-panel p-5 rounded-xl space-y-2">
-                    <div class="text-purple-600 dark:text-purple-400 text-xs font-bold uppercase tracking-wider">Updated Date</div>
-                    <div id="res-updated" class="text-slate-800 dark:text-white font-mono text-sm truncate">...</div>
-                </div>
+                <div id="res-subdomain-notice" class="hidden text-xs text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950/40 px-3 py-2 rounded-lg border border-amber-300/70 dark:border-amber-800/60"></div>
             </div>
 
-            <div id="nameservers-container" class="glass-panel p-6 rounded-xl space-y-3 hidden">
-                <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
-                    <div class="text-orange-600 dark:text-orange-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                        Nameservers
-                    </div>
-                </div>
-                <div id="res-nameservers" class="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-sm text-slate-700 dark:text-slate-300"></div>
+            <!-- Special Notice Card (Unregistered / Reserved RFC Resource) -->
+            <div id="special-state-card" class="hidden glass-panel p-6 rounded-xl space-y-2 border-l-4 border-l-blue-500">
+                <h3 id="special-state-heading" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">...</h3>
+                <p id="special-state-body" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">...</p>
             </div>
 
-            <div id="ip-intelligence" class="glass-panel p-6 rounded-xl space-y-4 hidden">
-                <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
-                    <div class="text-purple-600 dark:text-purple-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-purple-500"></span> 
-                        IP Intelligence
+            <!-- 2A. DOMAIN VIEW -->
+            <div id="domain-view" class="hidden space-y-5">
+
+                <!-- 4 Key Lifecycle Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="glass-panel p-4 sm:p-5 rounded-xl space-y-1.5 min-w-0">
+                        <div class="text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider">Registrar</div>
+                        <div id="res-registrar" class="text-slate-900 dark:text-white font-semibold text-sm sm:text-base break-words">...</div>
+                        <div id="res-registrar-sub" class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate"></div>
                     </div>
-                    <span id="ip-flag" class="text-xl"></span>
+
+                    <div class="glass-panel p-4 sm:p-5 rounded-xl space-y-1.5 min-w-0">
+                        <div class="text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">Created Date</div>
+                        <div id="res-created" class="text-slate-900 dark:text-white font-mono text-sm sm:text-base">...</div>
+                        <div id="res-created-sub" class="text-xs text-slate-500 dark:text-slate-400"></div>
+                    </div>
+
+                    <div class="glass-panel p-4 sm:p-5 rounded-xl space-y-1.5 min-w-0">
+                        <div class="text-red-600 dark:text-red-400 text-xs font-bold uppercase tracking-wider">Expiry Date</div>
+                        <div id="res-expires" class="text-slate-900 dark:text-white font-mono text-sm sm:text-base">...</div>
+                        <div><span id="res-expires-badge" class="hidden"></span></div>
+                    </div>
+
+                    <div class="glass-panel p-4 sm:p-5 rounded-xl space-y-1.5 min-w-0">
+                        <div class="text-purple-600 dark:text-purple-400 text-xs font-bold uppercase tracking-wider">Updated Date</div>
+                        <div id="res-updated" class="text-slate-900 dark:text-white font-mono text-sm sm:text-base">...</div>
+                        <div id="res-updated-sub" class="text-xs text-slate-500 dark:text-slate-400"></div>
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <div class="text-slate-500 text-xs uppercase mb-1">Provider (ISP)</div>
-                        <div id="ip-org" class="text-slate-800 dark:text-white font-medium">...</div>
-                        <div id="ip-asn" class="text-slate-500 dark:text-slate-400 text-sm font-mono mt-1">...</div>
-                    </div>
-                    <div>
-                        <div class="text-slate-500 text-xs uppercase mb-1">Location</div>
-                        <div id="ip-loc" class="text-slate-800 dark:text-white font-medium">...</div>
-                        <div class="mt-2">
-                             <span id="ip-badge" class="px-2 py-0.5 rounded text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">...</span>
+                <!-- 2-Column Detail Grid: Security/Locks + Registrar/Contacts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                    <!-- Security, DNSSEC & EPP Locks Card -->
+                    <div class="glass-panel p-5 sm:p-6 rounded-xl space-y-4 min-w-0">
+                        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                            <span class="text-cyan-600 dark:text-cyan-400 text-xs font-bold uppercase tracking-wider">Security &amp; Domain Locks</span>
+                            <span class="text-[11px] text-slate-400 dark:text-slate-500">Tap status to inspect</span>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">DNSSEC Delegation</span>
+                                <span id="res-dnssec-badge">...</span>
+                            </div>
+
+                            <details id="res-ds-details" class="hidden group pt-1">
+                                <summary id="res-ds-summary" class="cursor-pointer text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline select-none">Inspect DS Records</summary>
+                                <div id="res-ds-list" class="mt-2 space-y-2"></div>
+                            </details>
+                        </div>
+
+                        <div class="space-y-2 pt-1">
+                            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">EPP Registration Status</div>
+                            <div id="res-domain-statuses" class="flex flex-wrap gap-1.5"></div>
+                            <div id="res-status-detail" class="hidden text-xs p-3 rounded-lg bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60 leading-relaxed"></div>
                         </div>
                     </div>
+
+                    <!-- Registry, Abuse & Registrant Metadata Card -->
+                    <div class="glass-panel p-5 sm:p-6 rounded-xl space-y-3 min-w-0">
+                        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                            <span class="text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-wider">Registry, Abuse &amp; Contacts</span>
+                        </div>
+                        <div id="res-registrar-meta" class="divide-y divide-slate-200/60 dark:divide-slate-700/40"></div>
+                    </div>
+                </div>
+
+                <!-- Nameservers Card -->
+                <div id="nameservers-container" class="glass-panel p-5 sm:p-6 rounded-xl space-y-3 hidden">
+                    <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                        <div class="text-orange-600 dark:text-orange-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                            <span>Authoritative Nameservers</span>
+                            <span id="res-ns-count" class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 font-mono text-[11px]">0</span>
+                        </div>
+                    </div>
+                    <div id="res-nameservers" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+                </div>
+
+                <!-- Resolved IP Addresses & DNS Health Strip -->
+                <div id="dns-container" class="glass-panel p-5 sm:p-6 rounded-xl space-y-4 hidden">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                        <div class="text-green-600 dark:text-green-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            <span>DNS Snapshot &amp; Resolved IPs</span>
+                        </div>
+                        <a href="https://dns.wiredalter.com" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                            Full DNS Records on DNS.WiredAlter ↗
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3">
+                        <div id="ipv4-section" class="hidden">
+                            <div class="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3">
+                                <span class="self-start px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-mono border border-blue-200 dark:border-blue-900/50 shrink-0">IPv4</span>
+                                <div id="ipv4-list" class="flex flex-wrap gap-2 min-w-0"></div>
+                            </div>
+                        </div>
+                        <div id="ipv6-section" class="hidden">
+                            <div class="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3">
+                                <span class="self-start px-2 py-1 rounded bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 text-xs font-mono border border-purple-200 dark:border-purple-900/50 shrink-0">IPv6</span>
+                                <div id="ipv6-list" class="flex flex-wrap gap-2 min-w-0"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="dns-health-strip" class="flex flex-wrap gap-2 pt-1"></div>
                 </div>
             </div>
 
-            <div id="dns-container" class="glass-panel p-6 rounded-xl space-y-4 hidden">
-                <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
-                    <div class="text-green-600 dark:text-green-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> 
-                        Resolved IP Addresses
+            <!-- 2B. IP VIEW -->
+            <div id="ip-view" class="hidden space-y-5">
+
+                <!-- IP Intelligence Card (ip.wiredalter.com + Reverse PTR) -->
+                <div id="ip-intelligence" class="glass-panel p-5 sm:p-6 rounded-xl space-y-4 hidden">
+                    <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                        <div class="text-purple-600 dark:text-purple-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                            <span>IP Intelligence</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span id="ip-flag" class="text-xl"></span>
+                            <a href="https://ip.wiredalter.com" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">IP.WiredAlter ↗</a>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="min-w-0">
+                            <div class="text-slate-500 text-xs uppercase mb-1">Provider (ISP / Org)</div>
+                            <div id="ip-org" class="text-slate-900 dark:text-white font-semibold break-words">...</div>
+                            <div id="ip-asn-wrap"></div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-slate-500 text-xs uppercase mb-1">Geolocation &amp; Risk</div>
+                            <div id="ip-loc" class="text-slate-900 dark:text-white font-semibold break-words">...</div>
+                            <div class="mt-2">
+                                <span id="ip-badge">...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="ip-ptr-row" class="hidden pt-3 border-t border-slate-200/70 dark:border-slate-700/40">
+                        <div class="text-slate-500 text-xs uppercase mb-1">Reverse DNS (PTR)</div>
+                        <div id="ip-ptr" class="font-mono text-xs sm:text-sm text-slate-800 dark:text-slate-200 break-all"></div>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 gap-4">
-                    <div id="ipv4-section" class="hidden">
-                        <div class="flex items-start gap-3">
-                            <span class="px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-mono border border-blue-200 dark:border-blue-900/50 mt-0.5">IPv4</span>
-                            <div id="ipv4-list" class="flex flex-wrap gap-2"></div>
-                        </div>
+
+                <!-- RDAP / RIR Network Allocation Card -->
+                <div id="ip-network-card" class="glass-panel p-5 sm:p-6 rounded-xl space-y-4 hidden">
+                    <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                        <span class="text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider">RIR Network Allocation (RDAP / WHOIS)</span>
+                        <span id="ip-rir-badge" class="px-2 py-0.5 rounded text-xs font-bold font-mono bg-blue-500/15 text-blue-600 dark:text-blue-400">RIR</span>
                     </div>
-                    <div id="ipv6-section" class="hidden">
-                        <div class="flex items-start gap-3">
-                            <span class="px-2 py-1 rounded bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 text-xs font-mono border border-purple-200 dark:border-purple-900/50 mt-0.5">IPv6</span>
-                            <div id="ipv6-list" class="flex flex-wrap gap-2"></div>
-                        </div>
+                    <div id="ip-network-rows" class="grid grid-cols-1 md:grid-cols-2 md:gap-x-10"></div>
+                    <div class="space-y-2 pt-2">
+                        <div id="res-ip-statuses" class="flex flex-wrap gap-1.5"></div>
+                        <div id="res-ip-status-detail" class="hidden text-xs p-3 rounded-lg bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-panel p-6 rounded-xl space-y-3">
-                <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700/50 pb-3">
-                    <div class="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">Raw Output</div>
-                    <button onclick="copyRaw()" class="text-xs text-blue-600 dark:text-blue-500 hover:text-slate-800 dark:hover:text-white transition-colors font-bold">COPY RAW</button>
+            <!-- 2C. ASN VIEW -->
+            <div id="asn-view" class="hidden space-y-5">
+                <div class="glass-panel p-5 sm:p-6 rounded-xl space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span id="asn-title-number" class="px-2.5 py-1 rounded-lg text-xs font-bold font-mono bg-blue-600 text-white shrink-0">AS0</span>
+                            <span id="asn-title-name" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">Autonomous System</span>
+                        </div>
+                        <span id="asn-rir-badge" class="px-2 py-0.5 rounded text-xs font-bold font-mono bg-purple-500/15 text-purple-600 dark:text-purple-400">RIR</span>
+                    </div>
+
+                    <div id="asn-rows" class="grid grid-cols-1 md:grid-cols-2 md:gap-x-10"></div>
+
+                    <div class="space-y-2 pt-2">
+                        <div id="res-asn-statuses" class="flex flex-wrap gap-1.5"></div>
+                        <div id="res-asn-status-detail" class="hidden text-xs p-3 rounded-lg bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60"></div>
+                    </div>
                 </div>
+            </div>
+
+            <!-- 3. Tabbed Raw Output Viewer (Formatted Report vs Raw RDAP JSON) -->
+            <div class="glass-panel p-5 sm:p-6 rounded-xl space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-200 dark:border-slate-700/50 pb-3">
+                    <div class="flex items-center gap-1.5" role="tablist" aria-label="Raw Output Format">
+                        <button type="button" id="tab-raw-text" role="tab" aria-selected="true" class="px-3 py-1 rounded-md text-xs font-bold bg-blue-600 text-white shadow-sm">
+                            Formatted Report
+                        </button>
+                        <button type="button" id="tab-raw-json" role="tab" aria-selected="false" class="hidden px-3 py-1 rounded-md text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors">
+                            Raw RDAP JSON
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="downloadRawBtn" class="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors font-bold uppercase">
+                            Download
+                        </button>
+                        <button type="button" id="copyRawBtn" class="text-xs text-blue-600 dark:text-blue-400 hover:text-slate-900 dark:hover:text-white transition-colors font-bold uppercase">
+                            Copy
+                        </button>
+                    </div>
+                </div>
+
                 <pre id="res-raw" class="font-mono text-xs text-slate-700 dark:text-slate-300 overflow-x-auto max-h-[500px] overflow-y-auto custom-scrollbar leading-relaxed"></pre>
             </div>
-        </div>
+        </section>
 
-	    <div class="space-y-4 pt-8 border-t border-slate-200 dark:border-slate-800/60">
-            <h3 class="text-lg font-bold text-slate-800 dark:text-white">CLI Access</h3>
-            <div class="bg-[#0f172a] rounded-xl p-5 font-mono text-sm border border-slate-800 shadow-lg">
+        <!-- CLI Access Section -->
+        <section class="space-y-4 pt-6 border-t border-slate-200 dark:border-slate-800/60">
+            <h3 class="text-lg font-bold text-slate-800 dark:text-white">CLI &amp; Developer API</h3>
+            <div class="bg-[#0f172a] rounded-xl p-4 sm:p-5 font-mono text-sm border border-slate-800 shadow-lg space-y-5">
 
-                <div class="mb-6"> 
-                    <div class="text-xs text-slate-500 mb-2 font-sans font-semibold uppercase tracking-wider">Text Report</div>
-                    <div class="group cursor-pointer" onclick="copyText('cmd1')">
-                        <div class="flex justify-between items-center text-slate-300 hover:text-white transition-colors bg-slate-900/50 p-3 rounded-lg border border-slate-700/30">
-                            <code id="cmd1" class="font-mono text-sm mr-4 overflow-x-auto whitespace-nowrap min-w-0 flex-1 custom-scrollbar pb-2">
-                                $ curl https://whois.wiredalter.com/google.com
-                            </code>
-                            <span class="text-blue-500 text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity shrink-0">COPY</span>
+                <div>
+                    <div class="text-xs text-slate-400 mb-2 font-sans font-semibold uppercase tracking-wider">Text Report</div>
+                    <button type="button" id="copyCmd1" class="w-full text-left group cursor-pointer">
+                        <div class="flex justify-between items-center gap-3 text-slate-300 hover:text-white transition-colors bg-slate-900/60 p-3 rounded-lg border border-slate-700/40">
+                            <code id="cmd1" class="font-mono text-xs sm:text-sm overflow-x-auto whitespace-nowrap min-w-0 flex-1 custom-scrollbar">$ curl https://whois.wiredalter.com/google.com</code>
+                            <span class="text-blue-400 text-xs font-bold sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">COPY</span>
                         </div>
-                    </div>
+                    </button>
                 </div>
 
                 <div>
-                    <div class="text-xs text-slate-500 mb-2 font-sans font-semibold uppercase tracking-wider">JSON Data</div>
-                    <div class="group cursor-pointer" onclick="copyText('cmd2')"> 
-                        <div class="flex justify-between items-center text-slate-300 hover:text-white transition-colors bg-slate-900/50 p-3 rounded-lg border border-slate-700/30">            
-                            <code id="cmd2" class="font-mono text-sm mr-4 overflow-x-auto whitespace-nowrap min-w-0 flex-1 custom-scrollbar pb-2">
-                                $ curl https://whois.wiredalter.com/api/lookup/google.com
-                            </code>
-                            <span class="text-blue-500 text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity shrink-0">COPY</span>
+                    <div class="text-xs text-slate-400 mb-2 font-sans font-semibold uppercase tracking-wider">Structured JSON Data</div>
+                    <button type="button" id="copyCmd2" class="w-full text-left group cursor-pointer">
+                        <div class="flex justify-between items-center gap-3 text-slate-300 hover:text-white transition-colors bg-slate-900/60 p-3 rounded-lg border border-slate-700/40">
+                            <code id="cmd2" class="font-mono text-xs sm:text-sm overflow-x-auto whitespace-nowrap min-w-0 flex-1 custom-scrollbar">$ curl https://whois.wiredalter.com/api/lookup/google.com</code>
+                            <span class="text-blue-400 text-xs font-bold sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">COPY</span>
                         </div>
-                    </div>
+                    </button>
                 </div>
 
             </div>
-        </div>
+        </section>
 
-        <div class="bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/60 rounded-2xl p-8 text-center backdrop-blur-sm shadow-sm">
+        <!-- Open Source Card -->
+        <section class="bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/60 rounded-2xl p-6 sm:p-8 text-center backdrop-blur-sm shadow-sm">
             <div class="inline-flex items-center justify-center p-3 bg-blue-500/10 rounded-full mb-4">
                 <svg class="w-6 h-6 text-blue-500 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
                 </svg>
-            </div>        
-            <h3 class="text-xl font-bold text-slate-800 dark:text-white mb-2">Fully Open Source</h3>
-            <p class="text-slate-600 dark:text-slate-400 mb-6 max-w-lg mx-auto">
-                No logs are stored or shared with anyone of your search queries.
+            </div>
+            <h3 class="text-xl font-bold text-slate-800 dark:text-white mb-2">Fully Open Source &amp; Privacy-First</h3>
+            <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 mb-6 max-w-lg mx-auto">
+                No server logs of your search queries are ever stored or shared.
                 Inspect the code, audit the security, or host it yourself.
             </p>
-            <a href="https://github.com/buildplan/whois-service" target="_blank" class="inline-flex items-center gap-2 px-6 py-3 bg-[#24292e] hover:bg-[#2f363d] text-white rounded-xl font-medium transition-all duration-200 hover:scale-[1.02] shadow-lg shadow-black/20 border border-white/5">
+            <a href="https://github.com/buildplan/whois-service" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-6 py-3 bg-[#24292e] hover:bg-[#2f363d] text-white rounded-xl font-medium transition-all duration-200 hover:scale-[1.02] shadow-lg shadow-black/20 border border-white/5">
                 <svg class="w-5 h-5" viewBox="0 0 16 16" fill="currentColor">
                     <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path>
                 </svg>
                 GitHub
             </a>
-        </div>
+        </section>
 
     </main>
 
-    <footer class="border-t border-slate-200 dark:border-slate-800/60 bg-white dark:bg-[#0b1120] py-8 text-center text-slate-600 dark:text-slate-600 text-sm">
-        <p><a href="/terms" class="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms & Privacy</a></p>
-        <p>&copy; <span id="year"></span> WiredAlter WHOIS Service. 
-            Powered by <a href="https://nodejs.org" target="_blank" class="hover:text-slate-800 dark:hover:text-slate-500 underline decoration-slate-400 dark:decoration-slate-800">Node.js</a>.</p>
-        <p class="text-xs text-slate-500 dark:text-slate-700 mt-2">IANA Root Zone Database used for TLD referral. | WHOIS records copyright of their respective registries.</p>
+    <footer class="border-t border-slate-200 dark:border-slate-800/60 bg-white dark:bg-[#0b1120] py-8 px-4 text-center text-slate-600 dark:text-slate-500 text-sm">
+        <p><a href="/terms" class="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms &amp; Privacy</a></p>
+        <p class="mt-1">&copy; <span id="year"></span> WiredAlter WHOIS Service.
+            Powered by <a href="https://nodejs.org" target="_blank" rel="noopener noreferrer" class="hover:text-slate-800 dark:hover:text-slate-400 underline decoration-slate-400 dark:decoration-slate-700">Node.js</a>.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-600 mt-2">RDAP &amp; IANA Root Zone Database used for authoritative registry lookups. | Registration records copyright of their respective registries &amp; RIRs.</p>
     </footer>
 
-    <script>
-        document.getElementById("year").innerText = new Date().getFullYear();
-
-        // --- Typewriter Placeholder ---
-        function startPlaceholderAnimation(userIp) {
-            const input = document.getElementById('queryInput');
-            const phrases = [ "Lookup a Domain: e.g. wiredalter.com", "Search an ASN: e.g. AS15169" ];
-            if (userIp) { const displayIp = userIp.length > 45 ? "your IPv6 address" : userIp; phrases.unshift(`Try your IP: ${displayIp}`); }
-            else { phrases.unshift("Lookup an IP: e.g. 1.1.1.1"); }
-            let phraseIndex = 0;
-            let charIndex = 0;
-            let isDeleting = false;
-            function typeLoop() {
-                if (input.value) { setTimeout(typeLoop, 2000); return; }
-                const currentPhrase = phrases[phraseIndex];
-                input.placeholder = currentPhrase.substring(0, charIndex);
-                let typeSpeed = 50; 
-                if (isDeleting) { typeSpeed = 25; charIndex--; } else { charIndex++; }
-                if (!isDeleting && charIndex === currentPhrase.length + 1) { typeSpeed = 2000; isDeleting = true; }
-                else if (isDeleting && charIndex === 0) { isDeleting = false; phraseIndex = (phraseIndex + 1) % phrases.length; typeSpeed = 500; }
-                setTimeout(typeLoop, typeSpeed);
-            }
-            typeLoop();
-        }
-
-        // --- CLIENT IP CHECK ---
-        fetch('https://ip.wiredalter.com/api/info')
-            .then(res => res.json())
-            .then(data => {
-                document.getElementById('my-ip').innerText = data.ip;
-                document.getElementById('my-flag').innerText = getFlagEmoji(data.country_code); 
-                document.getElementById('my-connection').classList.remove('hidden');
-                startPlaceholderAnimation(data.ip);
-            })
-            .catch(e => {
-                console.log('Client IP check failed (Likely network or ad-blocker)', e);
-                startPlaceholderAnimation(null);
-            });
-
-        // --- THEME LOGIC ---
-        function initTheme() {
-            if (localStorage.theme === 'light') {
-                document.documentElement.classList.remove('dark');
-            } else {
-                document.documentElement.classList.add('dark');
-            }
-        }
-        
-        function toggleTheme() {
-            const html = document.documentElement;
-            if (html.classList.contains('dark')) {
-                html.classList.remove('dark');
-                localStorage.theme = 'light';
-            } else {
-                html.classList.add('dark');
-                localStorage.theme = 'dark';
-            }
-        }
-        initTheme();
-
-        function showToast(message) {
-            const x = document.getElementById("toast");
-            x.innerText = message; x.className = "show";
-            setTimeout(function(){ x.className = x.className.replace("show", ""); }, 3000);
-        }
-
-        function copyText(id) {
-            navigator.clipboard.writeText(document.getElementById(id).innerText.replace('$ ', '')).then(() => showToast('Command Copied!'));
-        }
-
-        function copyRaw() {
-            navigator.clipboard.writeText(document.getElementById('res-raw').innerText).then(() => showToast('Raw Data Copied!'));
-        }
-
-        async function lookup() {
-            let queryInput = document.getElementById('queryInput').value.trim();
-            if(!queryInput) return;
-            
-            // Clean URL Logic
-            let query = queryInput.replace(/^https?:\/\//i, '');
-            query = query.split('/')[0];
-            query = query.split('?')[0];
-            document.getElementById('queryInput').value = query;
-
-            const results = document.getElementById('results');
-            const errorMsg = document.getElementById('error-msg');
-            const domainCards = document.getElementById('domain-info-cards');
-            const ipIntelligence = document.getElementById('ip-intelligence');
-            const dnsContainer = document.getElementById('dns-container');
-            const ipv4Section = document.getElementById('ipv4-section');
-            const ipv6Section = document.getElementById('ipv6-section');
-            const searchBtn = document.getElementById('searchBtn');
-            const nsContainer = document.getElementById('nameservers-container');
-            
-            // Reset UI
-            results.classList.add('hidden');
-            errorMsg.classList.add('hidden');
-            if(nsContainer) nsContainer.classList.add('hidden');
-            dnsContainer.classList.add('hidden');
-            ipv4Section.classList.add('hidden');
-            ipv6Section.classList.add('hidden');
-            domainCards.classList.add('hidden');
-            ipIntelligence.classList.add('hidden');
-            
-            document.getElementById('ipv4-list').innerHTML = '';
-            document.getElementById('ipv6-list').innerHTML = '';
-            
-            // Loading State
-            searchBtn.innerText = "Processing...";
-            searchBtn.disabled = true;
-            searchBtn.classList.add('opacity-50', 'cursor-not-allowed');
-
-            try {
-                const res = await fetch(`/api/lookup/${query}`);
-                const data = await res.json();
-
-                if(data.error) throw new Error(data.error);
-
-                // --- IP vs DOMAIN ---
-                if (data.type === 'ip' && data.ip_info) {
-                    // SHOW IP CARD
-                    ipIntelligence.classList.remove('hidden');
-                    const info = data.ip_info;
-                    
-                    document.getElementById('ip-org').innerText = info.org || 'N/A';
-                    document.getElementById('ip-asn').innerText = info.asn || '';
-                    document.getElementById('ip-loc').innerText = `${info.city}, ${info.country}`;
-                    document.getElementById('ip-flag').innerText = info.country === 'N/A' ? '' : getFlagEmoji(info.country); 
-
-                    const badge = document.getElementById('ip-badge');
-                    if (info.is_proxy) {
-                        badge.innerText = `⚠️ ${info.proxy_type}`;
-                        badge.className = "px-2 py-0.5 rounded text-xs font-bold bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800";
-                    } else {
-                        badge.innerText = `✓ ${info.usage_type || 'Clean'}`;
-                        badge.className = "px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800";
-                    }
-
-                } else {
-                    // SHOW DOMAIN CARDS
-                    domainCards.classList.remove('hidden');
-                    document.getElementById('res-registrar').innerText = data.parsed.registrar || 'Check Raw Output';
-                    document.getElementById('res-created').innerText = data.parsed.created || 'Check Raw Output';
-                    document.getElementById('res-expires').innerText = data.parsed.expires || 'Check Raw Output';
-                    document.getElementById('res-updated').innerText = data.parsed.updated || 'Check Raw Output';
-                    
-                    const nsContainer = document.getElementById('nameservers-container');
-                    const nsList = document.getElementById('res-nameservers');
-                    nsList.innerHTML = '';
-                    if (data.parsed.nameservers && data.parsed.nameservers.length > 0) {
-                        nsContainer.classList.remove('hidden');
-                        data.parsed.nameservers.forEach(ns => {
-                            const d = document.createElement('div');
-                            d.className = 'bg-slate-100 dark:bg-slate-800/50 px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700/50 truncate';
-                            d.innerText = ns;
-                            nsList.appendChild(d);
-                        });
-                    } else {
-                        nsContainer.classList.add('hidden');
-                    }
-
-                    // SHOW RESOLVED IPs
-                    let hasIPs = false;
-                    if (data.ips && data.ips.v4 && data.ips.v4.length > 0) {
-                        hasIPs = true;
-                        ipv4Section.classList.remove('hidden');
-                        data.ips.v4.forEach(ip => {
-                            const span = document.createElement('span');
-                            span.className = "font-mono text-sm text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700/50";
-                            span.innerText = ip;
-                            document.getElementById('ipv4-list').appendChild(span);
-                        });
-                    }
-                    if (data.ips && data.ips.v6 && data.ips.v6.length > 0) {
-                        hasIPs = true;
-                        ipv6Section.classList.remove('hidden');
-                        data.ips.v6.forEach(ip => {
-                            const span = document.createElement('span');
-                            span.className = "font-mono text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/50 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700/50 break-all";
-                            span.innerText = ip;
-                            document.getElementById('ipv6-list').appendChild(span);
-                        });
-                    }
-                    if (hasIPs) dnsContainer.classList.remove('hidden');
-                }
-
-                document.getElementById('res-raw').innerText = data.raw;
-                results.classList.remove('hidden');
-
-            } catch (err) {
-                errorMsg.innerText = err.message || "Lookup Failed";
-                errorMsg.classList.remove('hidden');
-            } finally {
-                searchBtn.innerText = "Search";
-                searchBtn.disabled = false;
-                searchBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-            }
-        }
-        
-        function getFlagEmoji(countryCode) {
-            if (!countryCode || countryCode.length !== 2) return '';
-            const codePoints = countryCode.toUpperCase().split('').map(char =>  127397 + char.charCodeAt());
-            return String.fromCodePoint(...codePoints);
-        }
-    </script>
+    <script src="/app.js" defer></script>
 </body>
 </html>
