@@ -1,14 +1,22 @@
 {
   "name": "wiredalter-whois",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:css": "tailwindcss -i ./src/styles.css -o ./views/styles.css --minify",
+    "dev:css": "tailwindcss -i ./src/styles.css -o ./views/styles.css --watch",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "tldts": "^7.6.10",
     "whois": "^2.16.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

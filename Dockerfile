@@ -14,12 +14,16 @@ RUN mkdir -p /staging/libs && \
     cp /usr/lib/*-linux-gnu/libidn2.so.* /staging/libs/ && \
     cp /usr/lib/*-linux-gnu/libunistring.so.* /staging/libs/
 
-# Install npm dependencies
+# Install npm dependencies (including devDependencies for CSS compilation)
 COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci
 
-# Copy app code
+# Copy app code and compile static Tailwind CSS v4 bundle
 COPY . .
+RUN npm run build:css && \
+    npm prune --omit=dev && \
+    npm cache clean --force && \
+    rm -rf /usr/src/app/src /usr/src/app/test
 
 # === Final stage: Minimal runtime image ===
 FROM dhi.io/node:26.15.1-debian13@sha256:87cb15582899ad05dd4b3bccfffbbe6e95df242a97b4df87ffd41c19048633b5

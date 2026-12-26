@@ -1,316 +1,447 @@
+'use strict';
+
 const express = require('express');
-const { execFile } = require('child_process');
-const whois = require('whois');
+const cors = require('cors');
 const path = require('path');
-const rateLimit = require('express-rate-limit');
-const util = require('util');
-const dns = require('dns').promises;
+const { rateLimit } = require('express-rate-limit');
 require('dns').setDefaultResultOrder('ipv4first');
 
-// Force Node.js to use reliable upstream DNS
-dns.setServers(['1.1.1.1', "9.9.9.9", "208.67.222.222", "8.8.8.8"]);
+const { LruCache } = require('./lib/cache');
+const { parseInput } = require('./lib/validate');
+const { lookupRdap } = require('./lib/rdap');
+const { lookupLinux, lookupDeep, lookupNpm, parseLegacyWhois, isNotFoundOutput, debugLog } = require('./lib/whois');
+const { getDomainDns, getReverseDns } = require('./lib/dns');
 
 const app = express();
-const npmLookupPromise = util.promisify(whois.lookup);
 
 // --- CONFIGURATION ---
 app.set('json spaces', 2);
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-// In-Memory Cache - Stores results for 1 hour
-const cache = new Map();
-const CACHE_DURATION = 60 * 60 * 1000; // 1 Hour
+// Bounded LRU Cache: max 500 entries, 1 hour TTL (safe for 128MB container limit)
+const cache = new LruCache({ maxEntries: 500, ttlMs: 60 * 60 * 1000 });
 
 app.use(express.static(path.join(__dirname, 'views'), { index: false }));
+
+const STATIC_ASSET_RE = /\.(?:css|js|mjs|map|png|jpg|jpeg|gif|webp|svg|ico|webmanifest|woff2?|ttf|eot|txt|xml)$/i;
 
 // --- HELPERS ---
 function isCli(userAgent) {
     const ua = (userAgent || '').toLowerCase();
     return ua.includes('curl') || ua.includes('wget') || ua.includes('httpie') ||
-        ua.includes('python') || ua.includes('powershell') || ua.includes('aiohttp') || ua.includes('go-http-client');
+        ua.includes('python') || ua.includes('powershell') || ua.includes('aiohttp') ||
+        ua.includes('go-http-client') || ua.includes('xh') || ua.includes('fetch/');
 }
 
-function detectQueryType(query) {
-    const clean = query.replace(/^\[|\]$/g, '').trim();
-    if (/^(AS|as)?\d+$/i.test(clean)) return 'asn';
-    if (clean.includes(':')) return 'ip'; // IPv6
-    if (/^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}$/.test(clean)) return 'ip'; // IPv4 Regex
-    if (clean.includes('.')) return 'domain';
-    return 'unknown';
-}
-
-// --- EXTERNAL INTEGRATIONS ---
 async function getIpIntelligence(ip) {
     try {
-        const res = await fetch(`https://ip.wiredalter.com/api/info?ip=${ip}`);
+        const res = await fetch(`https://ip.wiredalter.com/api/info?ip=${encodeURIComponent(ip)}`, {
+            headers: { 'Accept': 'application/json', 'User-Agent': 'WiredAlter-WHOIS/1.2' },
+            signal: AbortSignal.timeout(5000)
+        });
         if (!res.ok) return null;
         return await res.json();
-    } catch (e) { return null; }
+    } catch {
+        return null;
+    }
 }
 
-async function getDNS(domain) {
-    try {
-        const [a, aaaa] = await Promise.allSettled([
-            dns.resolve4(domain),
-            dns.resolve6(domain)
-        ]);
+function buildReservedResult(parsedInput) {
+    const info = parsedInput.reservedInfo;
+    const rawLines = [
+        `Resource: ${parsedInput.normalized}`,
+        `Classification: ${info.category}`,
+        `Specification: ${info.rfc}`,
+        `Summary: ${info.summary}`,
+        ``,
+        `>>> Special-Purpose / Non-Public Registry Resource (${info.rfc}) <<<`
+    ];
+
+    const structured = {
+        registrar: null,
+        dates: null,
+        dnssec: null,
+        statuses: [{
+            code: 'reserved',
+            label: info.category,
+            category: 'info',
+            description: `${info.summary} (${info.rfc})`
+        }],
+        contacts: null,
+        nameservers: [],
+        network: parsedInput.type === 'ip' ? {
+            handle: info.rfc,
+            name: info.category.toUpperCase().replace(/\s+/g, '-'),
+            cidr: null,
+            cidrs: [],
+            start_address: null,
+            end_address: null,
+            ip_version: `v${parsedInput.ipVersion}`,
+            type: 'IANA Special-Purpose',
+            country: null,
+            parent_handle: null,
+            rir: 'IANA',
+            org: 'IANA Special-Purpose Address Registry',
+            abuse_email: null,
+            abuse_phone: null,
+            created: null,
+            updated: null,
+            statuses: [],
+            source_server: info.rfc
+        } : null,
+        asn: parsedInput.type === 'asn' ? {
+            number: parsedInput.normalized,
+            handle: parsedInput.normalized,
+            name: info.category.toUpperCase().replace(/\s+/g, '-'),
+            org: 'IANA Special-Purpose ASN Registry',
+            country: null,
+            rir: 'IANA',
+            range: parsedInput.normalized,
+            type: 'Reserved',
+            abuse_email: null,
+            abuse_phone: null,
+            created: null,
+            updated: null,
+            statuses: [],
+            source_server: info.rfc
+        } : null
+    };
+
+    return {
+        rawData: rawLines.join('\n'),
+        methodUsed: 'IANA Special-Purpose Registry',
+        source: info.rfc,
+        availability: 'reserved',
+        rdapRaw: null,
+        structured,
+        cached: false,
+        cachedAt: null
+    };
+}
+
+// --- TIERED RDAP + WHOIS CONTROLLER ---
+async function resolveRegistration(parsedInput) {
+    if (parsedInput.isReserved) {
+        return buildReservedResult(parsedInput);
+    }
+
+    const cacheKey = `${parsedInput.type}:${parsedInput.lookupQuery}`;
+    const cachedHit = cache.get(cacheKey);
+    if (cachedHit) {
+        debugLog(`Cache hit for ${cacheKey}`);
         return {
-            v4: a.status === 'fulfilled' ? a.value : [],
-            v6: aaaa.status === 'fulfilled' ? aaaa.value : []
+            ...cachedHit.value,
+            cached: true,
+            cachedAt: new Date(cachedHit.cachedAt).toISOString()
         };
-    } catch (e) {
-        return { v4: [], v6: [] };
-    }
-}
-
-// --- CORE WHOIS FUNCTIONS ---
-function lookupLinux(query, server = null) {
-    return new Promise((resolve, reject) => {
-        if (!/^[a-zA-Z0-9.:-]+$/.test(query)) return reject(new Error("Invalid characters"));
-
-        const args = [];
-        args.push('--verbose');
-        if (server) {
-            args.push('-h', server);
-        }
-        args.push(query);
-
-        console.log(`[DEBUG] Executing: /usr/bin/whois ${args.join(' ')}`);
-
-        execFile('/usr/bin/whois', args, { timeout: 15000 }, (error, stdout, stderr) => {
-            const output = (stdout || '') + (stderr || '');
-
-            if (output.includes("Name or service not known") ||
-                output.includes("Temporary failure") ||
-                output.includes("Connection refused") ||
-                output.includes("getaddrinfo")) {
-                return reject(new Error("Network/DNS Error"));
-            }
-
-            if (!server) {
-                const cleanOut = output.trim().toLowerCase();
-                const failurePhrases = [
-                    "no such domain", "no match for", "not found",
-                    "domain not found", "no entries found", "no match"
-                ];
-                // 65 chars to catch short error messages
-                const isTooShort = cleanOut.length < 65;
-                const hasFailureText = failurePhrases.some(p => cleanOut.includes(p));
-
-                if (isTooShort || hasFailureText) {
-                    console.log(`[DEBUG] Tier 1 Reject: '${query}' (Len: ${cleanOut.length})`);
-                    return reject(new Error(`FALLBACK_TRIGGERED|||${output}`));
-                }
-            }
-
-            if (error && output.length < 20) return reject(error);
-            resolve(output);
-        });
-    });
-}
-
-// --- RDAP INTEGRATION ---
-async function lookupRDAP(query) {
-    // Global Bootstrap for all TLDs
-    const rdapUrl = `https://rdap.org/domain/${query}`;
-    const response = await fetch(rdapUrl, {
-        headers: { 'Accept': 'application/rdap+json', 'User-Agent': 'whois-service/1.0' },
-        signal: AbortSignal.timeout(10000)
-    });
-    
-    if (response.status === 404) {
-        throw new Error('RDAP_404');
     }
 
-    if (!response.ok) {
-        throw new Error(`RDAP request failed with status: ${response.status}`);
-    }
-    
-    const data = await response.json();
-    
-    // Convert RDAP JSON to a WHOIS-like text string for compatibility
-    let text = `Domain Name: ${data.ldhName || query}\n`;
-    
-    if (data.events) {
-        for (const event of data.events) {
-            if (event.eventAction === 'registration') {
-                text += `Creation Date: ${event.eventDate}\n`;
-            } else if (event.eventAction === 'expiration') {
-                text += `Registry Expiry Date: ${event.eventDate}\n`;
-            } else if (event.eventAction === 'last changed') {
-                text += `Updated Date: ${event.eventDate}\n`;
-            }
-        }
-    }
-    
-    if (data.entities) {
-        for (const entity of data.entities) {
-            if (entity.roles && entity.roles.includes('registrar')) {
-                if (entity.vcardArray && Array.isArray(entity.vcardArray[1])) {
-                    const orgNode = entity.vcardArray[1].find(item => item[0] === 'org');
-                    const fnNode = entity.vcardArray[1].find(item => item[0] === 'fn');
-                    if (orgNode && orgNode[3]) {
-                        text += `Registrar: ${orgNode[3]}\n`;
-                    } else if (fnNode && fnNode[3]) {
-                        text += `Registrar: ${fnNode[3]}\n`;
-                    }
-                }
-            }
-        }
-    }
-    
-    if (data.nameservers) {
-        for (const ns of data.nameservers) {
-            text += `Name Server: ${ns.ldhName}\n`;
-        }
-    }
-    
-    if (data.status) {
-        for (const status of data.status) {
-            text += `Domain Status: ${status}\n`;
-        }
-    }
-    
-    return text + `\n>>> Data retrieved via RDAP Protocol <<<\n`;
-}
+    const { type, lookupQuery } = parsedInput;
 
-// Resolve hostname to IP to bypass container DNS issues
-async function resolveServerIP(hostname) {
-    try {
-        const ips = await dns.resolve4(hostname);
-        return ips[0];
-    } catch (e) {
-        console.log(`[DEBUG] Failed to resolve WHOIS server ${hostname}: ${e.message}`);
-        return hostname;
-    }
-}
-
-async function lookupDeep(query) {
-    try {
-        const cleanQuery = query.toLowerCase();
-
-        // 1. UK Gov/Academic Override (Jisc)
-        if (cleanQuery.endsWith('.gov.uk') || cleanQuery.endsWith('.ac.uk')) {
-            console.log(`[DEBUG] Detected UK Public Sector. Routing to whois.ja.net...`);
-            const serverIP = await resolveServerIP('whois.ja.net');
-            return await lookupLinux(query, serverIP);
-        }
-
-        const tld = cleanQuery.split('.').pop();
-
-        // 2. Specific TLD Overrides
-        const MANUAL_SERVERS = {
-            'uk': 'whois.nic.uk', 'co': 'whois.nic.co', 'io': 'whois.nic.io',
-            'ai': 'whois.nic.ai', 'me': 'whois.nic.me', 'gov': 'whois.nic.gov',
-            'id': 'whois.pandi.or.id', 'org': 'whois.publicinterestregistry.net'
-        };
-
-        let realServer = MANUAL_SERVERS[tld];
-
-        // 3. IANA Fallback
-        if (!realServer) {
-            console.log(`[DEBUG] No override for .${tld}, asking IANA...`);
-            const ianaRaw = await lookupLinux(tld, 'whois.iana.org');
-            const match = ianaRaw.match(/refer:\s*([^\s\n]+)/i);
-
-            if (match && match[1]) {
-                realServer = match[1];
-            } else {
-                if (ianaRaw.length > 50) return ianaRaw;
-                throw new Error("No referral found in IANA response");
-            }
-        }
-
-        const serverIP = await resolveServerIP(realServer);
-        console.log(`[DEBUG] Deep Lookup for '${query}' at '${realServer}' (${serverIP})`);
-        return await lookupLinux(query, serverIP);
-
-    } catch (e) {
-        console.log(`[DEBUG] Deep Lookup Failed: ${e.message}`);
-        throw e;
-    }
-}
-
-async function lookupNPM(query) {
-    const options = { follow: 2, timeout: 5000 };
-    if (query.toLowerCase().endsWith('.eu')) options.server = 'whois.eu';
-    return await npmLookupPromise(query, options);
-}
-
-// --- MASTER CONTROLLER ---
-async function robustLookup(query) {
-    // Check Cache First
-    if (cache.has(query)) {
-        const cached = cache.get(query);
-        if (Date.now() - cached.timestamp < CACHE_DURATION) {
-            console.log(`[DEBUG] Serving '${query}' from cache`);
-            return cached.data;
-        }
-        cache.delete(query);
-    }
+    // UK Public Sector (.gov.uk / .ac.uk) is managed by Jisc (whois.ja.net), which does not run RDAP
+    const isUkPublicSector = type === 'domain' && (lookupQuery.endsWith('.gov.uk') || lookupQuery.endsWith('.ac.uk'));
 
     let rawData = null;
-    let methodUsed = '';
-    const qType = detectQueryType(query);
+    let methodUsed = 'Failed';
+    let source = null;
+    let availability = 'unknown';
+    let rdapRaw = null;
+    let structured = null;
 
-    if (qType === 'domain') {
-        // Modern Future-Proof Strategy for Domains
+    // Tier 1: Modern RDAP Protocol (Domains, IPs, and ASNs)
+    if (!isUkPublicSector) {
         try {
-            console.log(`[DEBUG] Tier 1: Modern RDAP Lookup...`);
-            rawData = await lookupRDAP(query);
+            debugLog(`Tier 1: RDAP lookup (${type})`);
+            const rdapRes = await lookupRdap(type, lookupQuery);
+            rawData = rdapRes.rawText;
             methodUsed = 'RDAP Protocol';
+            source = rdapRes.source;
+            rdapRaw = rdapRes.rdapRaw;
+            structured = rdapRes.structured;
+            availability = 'registered';
         } catch (errRdap) {
-            console.log(`[DEBUG] RDAP failed (${errRdap.message}), trying Legacy Linux WHOIS...`);
-            try {
-                rawData = await lookupLinux(query);
-                methodUsed = 'Linux Binary (Legacy)';
-            } catch (errLinux) {
-                if (errRdap.message === 'RDAP_404' && errLinux.message.includes('FALLBACK_TRIGGERED|||')) {
-                    console.log(`[DEBUG] Consensus reached: Both RDAP and Legacy say domain is missing.`);
-                    rawData = errLinux.message.split('FALLBACK_TRIGGERED|||')[1];
+            if (errRdap.code === 'RDAP_NOT_FOUND' && type === 'domain') {
+                // Authoritative registry RDAP confirmed domain does not exist
+                const host = errRdap.serverHost || 'RDAP Registry';
+                rawData = `No match for domain "${lookupQuery.toUpperCase()}".\n\n>>> Authoritative RDAP Registry (${host}) confirmed no active registration <<<\n`;
+                methodUsed = 'RDAP Protocol';
+                source = host;
+                availability = 'available';
+            } else {
+                debugLog(`RDAP fallback (${errRdap.code || errRdap.message})`);
+            }
+        }
+    }
+
+    // Tier 2–4: Legacy WHOIS Fallbacks (if RDAP unsupported or unreachable)
+    if (!rawData) {
+        if (type === 'domain') {
+            if (isUkPublicSector) {
+                try {
+                    const deep = await lookupDeep(lookupQuery);
+                    rawData = deep.raw;
+                    methodUsed = 'Deep Discovery (Jisc)';
+                    source = deep.source;
+                } catch { /* fall through */ }
+            }
+
+            if (!rawData) {
+                try {
+                    rawData = await lookupLinux(lookupQuery);
                     methodUsed = 'Linux Binary (Legacy)';
-                } else {
-                    console.log(`[DEBUG] Legacy WHOIS failed, trying Deep Discovery...`);
+                    source = 'whois';
+                } catch (errLinux) {
                     try {
-                        rawData = await lookupDeep(query);
+                        const deep = await lookupDeep(lookupQuery);
+                        rawData = deep.raw;
                         methodUsed = 'Deep Discovery (IANA/Manual)';
-                    } catch (errDeep) {
-                        console.log(`[DEBUG] Deep Discovery failed, trying NPM Fallback...`);
+                        source = deep.source;
+                    } catch {
                         try {
-                            rawData = await lookupNPM(query);
+                            const npmRes = await lookupNpm(lookupQuery);
+                            rawData = npmRes.raw;
                             methodUsed = 'NPM Library (Fallback)';
-                        } catch (errNpm) {
-                            return { rawData: null, methodUsed: 'Failed' };
+                            source = npmRes.source;
+                        } catch {
+                            if (errLinux && errLinux.rawOutput) {
+                                rawData = errLinux.rawOutput;
+                                methodUsed = 'Linux Binary (Legacy)';
+                                source = 'whois';
+                            }
                         }
                     }
                 }
             }
+        } else {
+            // IP or ASN legacy fallback
+            try {
+                rawData = await lookupLinux(type === 'asn' ? parsedInput.normalized : lookupQuery);
+                methodUsed = 'Linux Binary (Legacy)';
+                source = 'whois';
+            } catch {
+                try {
+                    const npmRes = await lookupNpm(type === 'asn' ? parsedInput.normalized : lookupQuery);
+                    rawData = npmRes.raw;
+                    methodUsed = 'NPM Library (Fallback)';
+                    source = npmRes.source;
+                } catch { /* failed */ }
+            }
         }
-    } else {
-        // IP / ASN Strategy
-        try {
-            rawData = await lookupLinux(query);
-            methodUsed = 'Linux Binary';
-        } catch (err1) {
-            return { rawData: null, methodUsed: 'Failed' };
+
+        if (rawData) {
+            if (type === 'domain' && isNotFoundOutput(rawData)) {
+                availability = 'available';
+            } else {
+                availability = 'registered';
+                structured = parseLegacyWhois(rawData, type, lookupQuery);
+            }
         }
     }
 
-    const result = { rawData, methodUsed };
+    const record = {
+        rawData,
+        methodUsed,
+        source,
+        availability,
+        rdapRaw,
+        structured
+    };
 
-    // [NEW] Save to Cache (only if successful)
-    if (rawData && rawData.length > 50) {
-        cache.set(query, { timestamp: Date.now(), data: result });
+    // Cache valid responses (shorter 10m TTL for unregistered domains, 1h for registered)
+    if (rawData && rawData.length > 30) {
+        const ttl = availability === 'available' ? 10 * 60 * 1000 : 60 * 60 * 1000;
+        cache.set(cacheKey, record, ttl);
     }
 
-    return result;
+    return {
+        ...record,
+        cached: false,
+        cachedAt: null
+    };
+}
+
+async function performLookup(rawQuery, dependencies = {}) {
+    const parsedInput = parseInput(rawQuery);
+    if (!parsedInput.valid) {
+        const err = new Error(parsedInput.error || 'Invalid format.');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const start = Date.now();
+    const runReg = dependencies.resolveRegistration || resolveRegistration;
+    const runDns = dependencies.getDomainDns || getDomainDns;
+    const runPtr = dependencies.getReverseDns || getReverseDns;
+    const runIpInfo = dependencies.getIpIntelligence || getIpIntelligence;
+
+    const isPublicDomain = parsedInput.type === 'domain' && !parsedInput.isReserved;
+    const isPublicIp = parsedInput.type === 'ip' && !parsedInput.isReserved;
+
+    const [regResult, domainDns, ptrRecords, ipInfoResult] = await Promise.all([
+        runReg(parsedInput),
+        isPublicDomain ? runDns(parsedInput.dnsTarget, parsedInput.registrableDomain) : Promise.resolve(null),
+        isPublicIp ? runPtr(parsedInput.lookupQuery) : Promise.resolve([]),
+        isPublicIp ? runIpInfo(parsedInput.lookupQuery) : Promise.resolve(null)
+    ]);
+
+    const st = regResult.structured || {};
+    const nameserverList = Array.isArray(st.nameservers)
+        ? st.nameservers.map(n => n.host)
+        : [];
+
+    // 100% Backward-compatible `parsed` & `ips` objects for existing API / jq users
+    const legacyParsed = {
+        registrar: st.registrar?.name || st.network?.org || st.asn?.org || null,
+        created: st.dates?.created || null,
+        expires: st.dates?.expires || null,
+        updated: st.dates?.updated || null,
+        nameservers: nameserverList
+    };
+
+    const legacyIps = domainDns ? { v4: domainDns.v4, v6: domainDns.v6 } : null;
+
+    const dnsPayload = parsedInput.type === 'domain'
+        ? (domainDns || { target: parsedInput.dnsTarget, v4: [], v6: [], mx: [], mail_provider: null, caa: [], has_spf: false, has_dmarc: false, dmarc_policy: null })
+        : (parsedInput.type === 'ip' ? { ptr: ptrRecords || [] } : null);
+
+    return {
+        query: rawQuery,
+        normalized: parsedInput.normalized,
+        lookup_target: parsedInput.lookupQuery,
+        registrable_domain: parsedInput.registrableDomain || null,
+        unicode_name: parsedInput.unicodeName || null,
+        is_subdomain: Boolean(parsedInput.isSubdomain),
+        is_idn: Boolean(parsedInput.isIdn),
+        type: parsedInput.type,
+        availability: regResult.availability,
+        reserved_info: parsedInput.reservedInfo || null,
+        method: regResult.methodUsed,
+        source: regResult.source || null,
+        cached: Boolean(regResult.cached),
+        cached_at: regResult.cachedAt || null,
+        timestamp: new Date().toISOString(),
+        latency_ms: Date.now() - start,
+        parsed: legacyParsed,
+        registrar: st.registrar || null,
+        dates: st.dates || null,
+        dnssec: st.dnssec || null,
+        statuses: st.statuses || [],
+        contacts: st.contacts || null,
+        nameserver_details: st.nameservers || [],
+        ips: legacyIps,
+        dns: dnsPayload,
+        ip_info: ipInfoResult,
+        network: st.network || null,
+        asn: st.asn || null,
+        rdap_raw: regResult.rdapRaw || null,
+        raw: regResult.rawData || 'WHOIS Lookup failed or server unreachable.'
+    };
+}
+
+function formatCliReport(result) {
+    const lines = [];
+    const divider = '------------------------------------------------------------';
+
+    lines.push('');
+    lines.push(`🔎 WiredAlter WHOIS Report: ${result.normalized}${result.unicode_name && result.is_idn ? ` (${result.unicode_name})` : ''}`);
+    lines.push(divider);
+
+    if (result.is_subdomain && result.registrable_domain) {
+        lines.push(`Note:       Registration shown for apex domain ${result.registrable_domain}`);
+    }
+    lines.push(`Type:       ${result.type.toUpperCase()} | Source: ${result.method}${result.source ? ` (${result.source})` : ''}${result.cached ? ' [CACHED]' : ''}`);
+
+    if (result.availability === 'available') {
+        lines.push(`Status:     UNREGISTERED / AVAILABLE`);
+    } else if (result.availability === 'reserved' && result.reserved_info) {
+        lines.push(`Status:     RESERVED (${result.reserved_info.category} - ${result.reserved_info.rfc})`);
+    }
+
+    if (result.type === 'domain' && result.registrar) {
+        if (result.registrar.name) {
+            const iana = result.registrar.iana_id ? ` (IANA ID: ${result.registrar.iana_id})` : '';
+            lines.push(`Registrar:  ${result.registrar.name}${iana}`);
+        }
+        if (result.registrar.abuse_email) {
+            lines.push(`Abuse:      ${result.registrar.abuse_email}${result.registrar.abuse_phone ? ` | ${result.registrar.abuse_phone}` : ''}`);
+        }
+        if (result.dates?.expires) {
+            const days = typeof result.dates.days_until_expiry === 'number'
+                ? (result.dates.days_until_expiry >= 0 ? ` (${result.dates.days_until_expiry} days left)` : ` (EXPIRED ${Math.abs(result.dates.days_until_expiry)} days ago)`)
+                : '';
+            lines.push(`Expires:    ${result.dates.expires}${days}`);
+        }
+        if (result.dnssec && result.dnssec.signed !== null) {
+            lines.push(`DNSSEC:     ${result.dnssec.signed ? 'Signed (DS Present)' : 'Unsigned'}`);
+        }
+        if (result.statuses && result.statuses.length > 0) {
+            lines.push(`Locks/EPP:  ${result.statuses.map(s => s.label).join(', ')}`);
+        }
+    }
+
+    if (result.type === 'ip') {
+        if (result.ip_info) {
+            lines.push(`Location:   ${result.ip_info.city || 'N/A'}, ${result.ip_info.country || 'N/A'}`);
+            lines.push(`Provider:   ${result.ip_info.org || 'N/A'}${result.ip_info.asn ? ` (${result.ip_info.asn})` : ''}`);
+            if (result.ip_info.is_proxy) {
+                lines.push(`Security:   WARNING - Identified as ${result.ip_info.proxy_type}`);
+            }
+        }
+        if (result.network) {
+            if (result.network.cidr || result.network.name) {
+                lines.push(`Allocation: ${[result.network.cidr, result.network.name, result.network.rir].filter(Boolean).join(' | ')}`);
+            }
+            if (result.network.abuse_email) {
+                lines.push(`Abuse:      ${result.network.abuse_email}`);
+            }
+        }
+        if (result.dns?.ptr?.length > 0) {
+            lines.push(`PTR (rDNS): ${result.dns.ptr.join(', ')}`);
+        }
+    }
+
+    if (result.type === 'asn' && result.asn) {
+        if (result.asn.name || result.asn.org) {
+            lines.push(`Network:    ${[result.asn.name, result.asn.org].filter(Boolean).join(' — ')}`);
+        }
+        if (result.asn.rir || result.asn.country) {
+            lines.push(`Registry:   ${[result.asn.rir, result.asn.country].filter(Boolean).join(' | ')}`);
+        }
+        if (result.asn.abuse_email) {
+            lines.push(`Abuse:      ${result.asn.abuse_email}`);
+        }
+    }
+
+    if (result.dns && result.type === 'domain') {
+        const hasRecords = result.dns.v4.length > 0 || result.dns.v6.length > 0 || result.dns.mx.length > 0;
+        if (hasRecords) {
+            lines.push(divider);
+            if (result.dns.v4.length > 0) lines.push(`IPv4:       ${result.dns.v4.join(', ')}`);
+            if (result.dns.v6.length > 0) lines.push(`IPv6:       ${result.dns.v6.join(', ')}`);
+            if (result.dns.mx.length > 0) {
+                const provider = result.dns.mail_provider ? ` [${result.dns.mail_provider}]` : '';
+                lines.push(`Mail (MX):  ${result.dns.mx.slice(0, 3).map(m => m.exchange).join(', ')}${provider}`);
+            }
+            const emailAuth = [
+                result.dns.has_spf ? 'SPF ✓' : 'SPF ✗',
+                result.dns.has_dmarc ? `DMARC ✓${result.dns.dmarc_policy ? ` (${result.dns.dmarc_policy})` : ''}` : 'DMARC ✗'
+            ].join(' | ');
+            lines.push(`Mail Auth:  ${emailAuth}`);
+        }
+    }
+
+    lines.push(divider);
+    lines.push((result.raw || '[WHOIS Data Unavailable]').trim());
+    lines.push(divider);
+    lines.push('');
+    return lines.join('\n');
 }
 
 // --- RATE LIMITING ---
 const lookupLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 50, // Limit each IP to 50 requests per 15 minutes
+    max: 60, // 60 lookups per 15 minutes per IP
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res, next, options) => {
@@ -320,100 +451,89 @@ const lookupLimiter = rateLimit({
             res.status(options.statusCode).json(options.message);
         }
     },
-    message: { error: "Too many WHOIS requests from this IP. Please try again after 15 minutes." }
+    message: { error: 'Too many WHOIS requests from this IP. Please try again after 15 minutes.' }
 });
 
 // --- ROUTES ---
+app.get('/health', (req, res) => {
+    res.json({
+        status: 'ok',
+        uptime_s: Math.floor(process.uptime()),
+        cache_entries: cache.size
+    });
+});
+
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'views', 'index.html')));
 app.get('/terms', (req, res) => res.sendFile(path.join(__dirname, 'views', 'terms.html')));
 
-app.use('/api/lookup', lookupLimiter);
+// Enable CORS on public API endpoints
+app.use('/api', cors());
 
-app.get('/api/lookup/:query', async (req, res) => {
-    const query = req.params.query;
+app.get('/api/lookup/{*queryPath}', lookupLimiter, async (req, res) => {
+    // Express 5 wildcard param can be an array of segments or string (supports bare IPv6 or URLs)
+    const rawParam = Array.isArray(req.params.queryPath)
+        ? req.params.queryPath.join('/')
+        : (req.params.queryPath || '');
     const ua = req.headers['user-agent'];
-    const type = detectQueryType(query);
 
-    if (type === 'unknown') return res.status(400).json({ error: "Invalid format." });
-
-    const start = Date.now();
-
-    const [whoisResult, dnsResult, ipInfoResult] = await Promise.all([
-        robustLookup(query),
-        (type === 'domain') ? getDNS(query) : Promise.resolve(null),
-        (type === 'ip') ? getIpIntelligence(query) : Promise.resolve(null)
-    ]);
-
-    const { rawData, methodUsed } = whoisResult;
-
-    // Parsing Logic
-    let parsed = { registrar: null, created: null, expires: null, updated: null, nameservers: [] };
-
-    if (rawData) {
-        const extract = (regex) => {
-            const m = rawData.match(regex);
-            return m ? m[1].trim() : null;
-        };
-
-        parsed = {
-            registrar: extract(/(?:Registrar:|Registrant Organization:|\[Organization\]|org-name:)\s*(.+)/i),
-            created: extract(/(?:Creation Date:|Created:|\[Registered Date\]|created:)\s*(.+)/i),
-            expires: extract(/(?:Registry Expiry Date:|Expir\w+ Date:|Expiration Date:|\[Expires\]|fh-expiry:)\s*(.+)/i) || extract(/\[State\]\s*Connected \((.+)\)/i),
-            updated: extract(/(?:Updated Date:|Last Updated:|\[Last Update\]|changed:)\s*(.+)/i),
-            nameservers: (rawData.match(/(?:Name Server:|\[Name Server\]|nserver:)\s*(.+)/gi) || [])
-                .map(s => s.replace(/(?:Name Server:|\[Name Server\]|nserver:)\s*/i, '').trim().toLowerCase())
-        };
-        parsed.nameservers = [...new Set(parsed.nameservers)];
+    try {
+        const response = await performLookup(rawParam);
+        if (isCli(ua)) {
+            res.header('Content-Type', 'application/json; charset=utf-8');
+            return res.send(JSON.stringify(response, null, 2) + '\n');
+        }
+        return res.json(response);
+    } catch (err) {
+        const code = err.statusCode || 500;
+        return res.status(code).json({ error: err.message || 'Lookup failed.' });
     }
-
-    const response = {
-        query, type, method: methodUsed,
-        timestamp: new Date().toISOString(),
-        latency_ms: Date.now() - start,
-        parsed, ips: dnsResult, ip_info: ipInfoResult,
-        raw: rawData || "WHOIS Lookup failed or server unreachable."
-    };
-
-    if (isCli(ua)) {
-        res.header('Content-Type', 'application/json');
-        return res.send(JSON.stringify(response, null, 2) + '\n');
-    }
-    res.json(response);
 });
 
-// CLI Text Report
+// Direct Path Route: CLI gets formatted text report; Browser gets Web UI pre-loaded for /:query
 app.get('/:query', (req, res, next) => {
-    if (detectQueryType(req.params.query) === 'unknown') return next();
-    lookupLimiter(req, res, next);
+    const q = req.params.query;
+    if (!q || STATIC_ASSET_RE.test(q)) return next();
+
+    const parsed = parseInput(q);
+    if (!parsed.valid) return next();
+
+    req.parsedQuery = parsed;
+    if (isCli(req.headers['user-agent'])) {
+        return lookupLimiter(req, res, next);
+    }
+    return next();
 }, async (req, res, next) => {
+    if (!req.parsedQuery) return next();
+
     const ua = req.headers['user-agent'];
     if (isCli(ua)) {
-        const query = req.params.query;
-        const [whoisResult, dnsResult, ipInfo] = await Promise.all([
-            robustLookup(query),
-            (detectQueryType(query) === 'domain') ? getDNS(query) : Promise.resolve(null),
-            (detectQueryType(query) === 'ip') ? getIpIntelligence(query) : Promise.resolve(null)
-        ]);
-
-        let output = `\n🔎 WHOIS Report: ${query}\n`;
-        output += `------------------------------------------------\n`;
-        if (ipInfo) {
-            output += `Location: ${ipInfo.city}, ${ipInfo.country}\n`;
-            output += `Provider: ${ipInfo.org} (${ipInfo.asn})\n`;
-            if (ipInfo.is_proxy) output += `SECURITY WARNING: Identified as ${ipInfo.proxy_type}\n`;
-            output += `------------------------------------------------\n`;
+        try {
+            const result = await performLookup(req.params.query);
+            res.header('Content-Type', 'text/plain; charset=utf-8');
+            return res.send(formatCliReport(result));
+        } catch (err) {
+            return res.status(err.statusCode || 500).send(`\n[ERROR] ${err.message || 'Lookup failed.'}\n\n`);
         }
-        if (dnsResult) {
-            if (dnsResult.v4.length > 0) output += `IPv4: ${dnsResult.v4.join(', ')}\n`;
-            if (dnsResult.v6.length > 0) output += `IPv6: ${dnsResult.v6.join(', ')}\n`;
-            output += `------------------------------------------------\n`;
-        }
-        output += (whoisResult.rawData || "[WHOIS Data Unavailable]");
-        output += `\n------------------------------------------------\n`;
-        return res.send(output);
     }
-    next();
+
+    // Browser visit to /google.com or /1.1.1.1 or /AS15169 -> serve SPA which auto-runs lookup
+    return res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`🚀 WHOIS Service running on ${PORT}`));
+
+if (require.main === module) {
+    const server = app.listen(PORT, () => {
+        console.log(`🚀 WiredAlter WHOIS Service running on port ${PORT}`);
+    });
+
+    const shutdown = (signal) => {
+        console.log(`Received ${signal}, shutting down gracefully...`);
+        server.close(() => process.exit(0));
+        setTimeout(() => process.exit(1), 5000).unref();
+    };
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+module.exports = { app, performLookup, cache, formatCliReport };

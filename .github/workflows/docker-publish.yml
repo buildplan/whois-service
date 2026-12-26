@@ -2,7 +2,7 @@ name: Build and Push Docker Image
 
 on:
   push:
-    branches: [ "main", "dev" ]
+    branches: [ "main", "dev", "dev-*" ]
     tags: [ 'v*.*.*' ]
   workflow_dispatch:
 
@@ -37,13 +37,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # 3. Login to DHI Hub and Docker Hub
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
+      # 3. Login to DHI Registry (needed to pull base image) and Docker Hub (release only)
       - name: Log in to DHI Registry
         uses: docker/login-action@v4
         with:
@@ -51,17 +45,27 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       # 4. Extract Metadata (Tags & Labels)
+      # - dev / dev-* branches -> GHCR only (:dev and :<branch-name>)
+      # - main & v*.*.* tags   -> Both GHCR and Docker Hub (:latest and :<semver>)
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-            ${{ env.DOCKER_HUB_REPO }}
+            name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+            name=${{ env.DOCKER_HUB_REPO }},enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/heads/dev-') }}
+            type=ref,event=branch,enable=${{ github.ref != 'refs/heads/main' }}
             type=semver,pattern={{version}}
 
       # 5. Build & Push

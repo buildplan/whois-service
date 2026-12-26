@@ -1,201 +1,123 @@
 # WiredAlter WHOIS Service
 
-A robust, tiered WHOIS intelligence API and web service. It provides deep registration data (Registrar, Expiry, Nameservers) combined with real-time DNS resolution.
+An RDAP-first, multi-tier registration intelligence web app and API for **Domains, IPv4/IPv6 Addresses, and ASNs**. Built as part of the [WiredAlter Network Intelligence Suite](https://www.wiredalter.com).
 
 ## Features
 
-* **Tier-3 Architecture:** Intelligently switches between `linux-whois` binary, IANA Deep Discovery (recursive referral lookup), and NPM libraries to find data where other tools fail.
-* **Ultimate Safety Net:** If a Registry is offline (e.g., `whois.nic.google`), it gracefully falls back to IANA data instead of crashing.
-* **Dual Data:** Returns both **WHOIS Registration** details AND **Resolved IP (DNS)** records in a single query.
-* **Smart Parsing:** Handle difficult formats like Japanese (`.jp`) bracketed nameservers and strict European GDPR outputs.
-* **Privacy First:** Runs entirely in-memory. Zero logging of user queries.
-* **Dockerized:** Secure, non-root container deployment with `docker compose`.
+* **Official IANA RDAP Bootstrap + Thick RDAP Enrichment:** Routes Domain, IPv4, IPv6, and ASN queries directly to authoritative registries and RIRs (`Verisign`, `Nominet`, `ARIN`, `RIPE NCC`, `APNIC`, `LACNIC`, `AFRINIC`) using IANA's RDAP bootstrap—and automatically follows thin-registry `rel="related"` links to thick registrar RDAP endpoints for abuse contacts and registrant details.
+* **Multi-Tier Legacy Fallback:** Gracefully falls back across `whois` system binary, Jisc (`.gov.uk` / `.ac.uk`), IANA referral discovery, and NPM libraries for non-RDAP TLDs.
+* **Deep Registration & Security Signals:**
+  * **DNSSEC Delegation:** Signed/Unsigned status plus expandable DS record details (Key Tag, Algorithm, Digest).
+  * **EPP Domain Statuses:** Human-readable lock/health badges (`Transfer Lock`, `Delete Lock`, `Server Hold`, `Redemption Period`) with ICANN explanations.
+  * **Lifecycle & Expiry Health:** Domain age calculation and color-coded expiry countdowns.
+  * **Contacts & Privacy Awareness:** Public registrant organization/jurisdiction, official registrar contact forms (`contact-uri`), and RFC 9537 GDPR/privacy redaction detection.
+* **DNS Snapshot & IP/ASN Intelligence:**
+  * Parallel `A`, `AAAA`, `MX` (mail provider detection), `SPF`, `DMARC`, and `CAA` checks for domains, plus Reverse DNS (`PTR`) and `ip.wiredalter.com` geolocation/threat intelligence for IPs.
+* **Smart Input & Shareable Deep Links:**
+  * Automatic apex domain extraction from URLs/subdomains (`https://www.bbc.co.uk/news` → `bbc.co.uk`), Unicode IDN Punycode support (`münchen.de`), and instant RFC classification for private/reserved IPs & ASNs (`192.168.1.1`, `::1`, `AS64512`).
+  * Direct browser URLs (`https://whois.wiredalter.com/google.com`) load the web UI and auto-run the lookup, while CLI tools (`curl`) receive a clean plain-text report from the exact same URL.
+* **Privacy-First & Container-Hardened:**
+  * Strict zero query logging in production (`DEBUG=true` opt-in only for local troubleshooting).
+  * Bounded LRU in-memory cache (`500` entries, 1h TTL) designed to run safely inside a `128MB` non-root Docker Hardened Image (`dhi.io/node`).
+  * Static minified Tailwind CSS v4 bundle (zero runtime CDN scripts).
+
+---
 
 ## Usage
 
 ### Web Interface
 
-Visit the homepage, [whois.wiredalter.com](https://whois.wiredalter.com) to search for any domain name manually.
+Visit [whois.wiredalter.com](https://whois.wiredalter.com) or open a shareable link directly (e.g., `https://whois.wiredalter.com/google.com`, `/1.1.1.1`, or `/AS15169`).
 
-### CLI / API Access
+### CLI / Developer API
 
-Developers can use standard tools to fetch data over HTTPS.
-
-#### 1. Text Report (CLI Friendly)
-
-By default, `curl` requests receive a clean, human-readable report.
+#### 1. Formatted Text Report (CLI Friendly)
 
 ```bash
 curl https://whois.wiredalter.com/google.com
 ```
 
-**Sample Output:**
-
 ```text
-🔎 WHOIS Report: google.com
-------------------------------------------------
-IPv4: 142.250.187.206
-IPv6: 2a00:1450:4009:81e::200e
-------------------------------------------------
-Domain Name: google.com
-Registry Domain ID: 2138514_DOMAIN_COM-VRSN
-Registrar: MarkMonitor Inc.
-Creation Date: 1997-09-15T04:00:00Z
-Registry Expiry Date: 2028-09-14T04:00:00Z
+🔎 WiredAlter WHOIS Report: google.com
+------------------------------------------------------------
+Type:       DOMAIN | Source: RDAP Protocol (rdap.verisign.com + rdap.markmonitor.com)
+Registrar:  MarkMonitor Inc. (IANA ID: 292)
+Abuse:      abusecomplaints@markmonitor.com | +1.2086851750
+Expires:    2028-09-14T04:00:00Z (628 days left)
+DNSSEC:     Unsigned
+Locks/EPP:  Delete Lock, Transfer Lock, Update Lock, Registry Delete Lock, ...
+------------------------------------------------------------
+IPv4:       142.251.30.102, ...
+IPv6:       2a00:1450:4009:c17::66, ...
+Mail (MX):  smtp.google.com [Google Workspace]
+Mail Auth:  SPF ✓ | DMARC ✓ (reject)
+------------------------------------------------------------
 ...
 ```
 
-#### 2. Full JSON Data (API)
-
-If you need structured data for scripts, use the API endpoint. This returns parsed fields (Registrar, Expiry) alongside the raw output.
+#### 2. Structured JSON API
 
 ```bash
 curl https://whois.wiredalter.com/api/lookup/google.com
 ```
 
-**Example JSON Response:**
-
-```json
-{
-  "query": "google.com",
-  "type": "domain",
-  "method": "Linux Binary",
-  "timestamp": "2025-12-24T12:00:00.000Z",
-  "parsed": {
-    "registrar": "MarkMonitor Inc.",
-    "created": "1997-09-15T04:00:00Z",
-    "expires": "2028-09-14T04:00:00Z",
-    "nameservers": [
-      "ns1.google.com",
-      "ns2.google.com"
-    ]
-  },
-  "ips": {
-    "v4": ["142.250.187.206"],
-    "v6": ["2a00:1450:4009:81e::200e"]
-  },
-  "raw": "Domain Name: google.com..."
-}
-```
-
-**Example Use Case (jq):**
-Extract just the expiry date or registrar using a tool like `jq`:
+The JSON payload preserves backward-compatible `parsed` and `ips` fields for existing scripts while adding rich `registrar`, `dates`, `dnssec`, `statuses`, `contacts`, `dns`, `network`, `asn`, and `rdap_raw` objects:
 
 ```bash
-# Get just the expiry date
+# Legacy-compatible jq queries
 curl -s https://whois.wiredalter.com/api/lookup/google.com | jq .parsed.expires
-
-# Get the Registrar
 curl -s https://whois.wiredalter.com/api/lookup/google.com | jq .parsed.registrar
+
+# Enriched RDAP fields
+curl -s https://whois.wiredalter.com/api/lookup/cloudflare.com | jq '{registrar, dnssec, dates}'
+curl -s https://whois.wiredalter.com/api/lookup/1.1.1.1 | jq '{network, ip_info, ptr: .dns.ptr}'
+curl -s https://whois.wiredalter.com/api/lookup/AS15169 | jq .asn
 ```
 
-## Installation (Self-Hosted)
+#### 3. Health Check
 
-1. **Clone the repository:**
+```bash
+curl https://whois.wiredalter.com/health
+```
+
+---
+
+## Local Development
+
+```bash
+npm install
+npm run build:css
+npm test
+npm start
+```
+
+* `npm run dev:css` — watch `src/styles.css` and `views/` during UI edits.
+* `npm test` — run unit and HTTP integration tests via Node's built-in `node:test`.
+
+---
+
+## Self-Hosted Docker Deployment
+
+### Quick Start (Pre-built Image)
 
 ```bash
 git clone https://github.com/buildplan/whois-service.git
 cd whois-service
-```
-
-**Run with Docker:**
-
-**Quick Start**: Default Docker compose file in the repo uses pre-built image from GitHub registry `ghcr.io/buildplan/whois-service:latest`.
-
-```bash
 docker compose up -d
 ```
 
-**Build from Source**: To build the image locally, edit `docker-compose.yml` to use `build: .` instead of `image: ...`. This is useful if you want to modify the frontend (e.g., branding, colors, or layout).
+### Build from Source
 
-* **Customize the UI (Optional):** You can edit `views/index.html` to change the look and feel of the service before building.
-* **Docker Image Selection:** The `Dockerfile` uses [Docker Hardened Images](https://docs.docker.com/dhi/) for Node.js, which provide enhanced security with minimal CVEs and non-root execution. You have two options:
+The multi-stage [Dockerfile](Dockerfile) compiles the minified Tailwind CSS v4 bundle (`views/styles.css`) in the builder stage, prunes `devDependencies`, and produces a minimal non-root runtime image using [Docker Hardened Images](https://docs.docker.com/dhi/).
 
-**Option 1 (Recommended):** Login to `dhi.io` before building:
-
-```bash
-docker login dhi.io
-# Use your Docker Hub credentials
-
-docker compose up -d --build
-```
-
-**Option 2 (Standard Node):** Switch to the official Node image by changing `Dockerfile` to this:
-
-```Dockerfile
-# Use Node 24 LTS
-FROM node:24-slim
-
-# 1. OS SETUP (Run as Root)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    whois \
-    netbase \
-    dumb-init \
-    && rm -rf /var/lib/apt/lists/*
-
-# 2. PERMISSIONS SETUP
-WORKDIR /app
-RUN chown node:node /app
-
-# 3. SWITCH USER
-USER node
-
-# 4. DEPENDENCIES
-COPY --chown=node:node package*.json ./
-
-# npm ci
-RUN npm ci --omit=dev && npm cache clean --force
-
-# 5. APP CODE
-COPY --chown=node:node . .
-
-# 6. RUNTIME
-EXPOSE 3000
-
-ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["node", "server.js"]
-```
-
-**Edit `docker-compose.yml`:**
-
-```yaml
-services:
-  whois-service:
-    # Build locally from source
-    build: .
-    image: whois-service:local
-    container_name: whois-service
-    restart: unless-stopped
-    
-    # Run as secure non-root user
-    user: "node"
-    
-    # Security hardening
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-
-    # Map Port 3001 locally
-    ports:
-      - "127.0.0.1:3001:3001"
-
-    environment:
-      - NODE_ENV=production
-      - PORT=3001
-
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 128M
-```
-
-Then build and run:
-
-```bash
-docker compose up -d --build
-```
+1. Login to `dhi.io` (or switch the base image in `Dockerfile` to `node:24-slim` if building without DHI credentials):
+   ```bash
+   docker login dhi.io
+   ```
+2. Uncomment `build: .` in `docker-compose.yml` and build:
+   ```bash
+   docker compose up -d --build
+   ```
 
 ## License
 
